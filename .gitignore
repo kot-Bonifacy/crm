@@ -1,0 +1,49 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# env files
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# logs
+logs/
+*.log
+npm-debug.log*
+
+# editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Claude Code local
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# SQLite database (data lives in volume only)
+sqlite_data/*.sqlite
+sqlite_data/*.sqlite-journal
+sqlite_data/*.sqlite-wal
+sqlite_data/*.sqlite-shm
+sqlite_data/backups/*
+
+# uploads (gallery, runtime)
+uploads/
+
+# coverage
+coverage/
+
+# Vite cache
+.vite/

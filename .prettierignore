@@ -1,0 +1,6 @@
+node_modules
+dist
+build
+.vite
+sqlite_data
+coverage
