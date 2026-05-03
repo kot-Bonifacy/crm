@@ -1,0 +1,40 @@
+# Build kontekst dla docker-compose to root projektu — wykluczamy ciezkie/zbedne sciezki.
+
+# Dependencies (kazdy Dockerfile robi npm install osobno wewnatrz kontenera)
+**/node_modules
+
+# Build outputs
+**/dist
+**/build
+**/.vite
+**/*.tsbuildinfo
+
+# Local env (NIE wnoscimy do obrazu)
+.env
+.env.local
+.env.*.local
+
+# Git/CI
+.git
+.github
+.claude
+
+# IDE / OS
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Dane lokalne (mountowane jako wolumen)
+sqlite_data
+uploads
+
+# Logi
+logs
+*.log
+
+# Dokumentacja, ktora nie wchodzi do obrazu
+README.md
+CLAUDE.md

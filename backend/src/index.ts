@@ -24,7 +24,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
 });
 
 app.use((_req: Request, res: Response) => {
-  res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint nie istnieje' } });
+  res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint nie istnieje.' } });
 });
 
 app.listen(PORT, () => {

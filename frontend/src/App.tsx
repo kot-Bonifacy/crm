@@ -25,7 +25,7 @@ function App() {
       })
       .then((data) => setHealth({ status: 'ok', data }))
       .catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : 'Nieznany blad';
+        const message = err instanceof Error ? err.message : 'Nieznany błąd';
         setHealth({ status: 'error', message });
       });
   }, []);
@@ -40,15 +40,15 @@ function App() {
         lineHeight: 1.5,
       }}
     >
-      <h1>Hello World — CRM Studio Piekosci</h1>
+      <h1>Hello World — CRM Studio Piękności</h1>
       <p>Faza 0 — bootstrap projektu.</p>
 
       <section style={{ marginTop: '2rem' }}>
         <h2>Status backendu</h2>
-        {health.status === 'loading' && <p>Sprawdzam...</p>}
+        {health.status === 'loading' && <p>Sprawdzam…</p>}
         {health.status === 'error' && (
           <p style={{ color: 'crimson' }}>
-            Blad polaczenia z API: <code>{health.message}</code>
+            Błąd połączenia z API: <code>{health.message}</code>
           </p>
         )}
         {health.status === 'ok' && (
