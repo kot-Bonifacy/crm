@@ -42,6 +42,7 @@ sqlite_data/backups/*
 # Lokalna baza dev (Faza 1+) — nie commitujemy pliku DB, tylko migracje
 backend/prisma/dev.db
 backend/prisma/dev.db-journal
+backend/prisma/test.db
 backend/prisma/*.db-journal
 
 # uploads (gallery, runtime)

@@ -75,3 +75,39 @@ export type HealthResponse = {
   version: string;
   timestamp: string;
 };
+
+// ---------------------------------------------------------------------
+// Auth (Faza 2)
+// ---------------------------------------------------------------------
+
+export const LoginRequestSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Nieprawidłowy adres e-mail.'),
+  password: z.string().min(1, 'Hasło jest wymagane.'),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const AuthUserSchema = z.object({
+  id: z.number().int().positive(),
+  email: z.string().email(),
+  firstName: z.string(),
+  lastName: z.string(),
+  role: RoleSchema,
+  active: z.boolean(),
+  color: z.string().nullable(),
+});
+export type AuthUser = z.infer<typeof AuthUserSchema>;
+
+export type LoginResponse = {
+  user: AuthUser;
+  accessToken: string;
+  expiresIn: number; // sekundy do wygaśnięcia accessToken
+};
+
+export type RefreshResponse = {
+  accessToken: string;
+  expiresIn: number;
+};
+
+export type MeResponse = {
+  user: AuthUser;
+};
