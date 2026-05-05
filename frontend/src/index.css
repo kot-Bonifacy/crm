@@ -1,11 +1,17 @@
-html,
-body {
-  margin: 0;
-  padding: 0;
-  background: #fafafa;
-  color: #18181b;
-}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-* {
-  box-sizing: border-box;
+@layer base {
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+  body {
+    @apply bg-zinc-50 text-zinc-900 font-sans antialiased;
+  }
+  * {
+    box-sizing: border-box;
+  }
 }

@@ -1,0 +1,45 @@
+{
+  "app": {
+    "title": "CRM Studio Piękności"
+  },
+  "nav": {
+    "dashboard": "Panel",
+    "calendar": "Kalendarz",
+    "clients": "Klienci",
+    "employees": "Pracownicy",
+    "services": "Usługi",
+    "schedules": "Grafiki",
+    "reports": "Raporty",
+    "comingSoon": "Wkrótce"
+  },
+  "auth": {
+    "login": {
+      "title": "Logowanie",
+      "subtitle": "Zaloguj się do panelu CRM",
+      "email": "E-mail",
+      "password": "Hasło",
+      "submit": "Zaloguj się",
+      "submitting": "Logowanie…",
+      "errorGeneric": "Nie udało się zalogować. Spróbuj ponownie.",
+      "errorInvalid": "Nieprawidłowy e-mail lub hasło."
+    },
+    "logout": "Wyloguj",
+    "loadingSession": "Ładowanie sesji…"
+  },
+  "dashboard": {
+    "welcome": "Witaj, {{name}}",
+    "subtitle": "Tu pojawi się przegląd Twojego dnia.",
+    "phase": "Faza 3 — szkielet panelu. Kolejne moduły zostaną dodane w następnych fazach.",
+    "role": "Rola"
+  },
+  "roles": {
+    "ADMIN": "Administrator",
+    "RECEPTION": "Recepcja",
+    "EMPLOYEE": "Pracownik"
+  },
+  "lang": {
+    "switchTo": "Zmień język",
+    "pl": "Polski",
+    "en": "English"
+  }
+}

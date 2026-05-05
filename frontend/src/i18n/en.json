@@ -1,0 +1,45 @@
+{
+  "app": {
+    "title": "Beauty Studio CRM"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "calendar": "Calendar",
+    "clients": "Clients",
+    "employees": "Employees",
+    "services": "Services",
+    "schedules": "Schedules",
+    "reports": "Reports",
+    "comingSoon": "Coming soon"
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "subtitle": "Access your CRM panel",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "errorGeneric": "Sign-in failed. Please try again.",
+      "errorInvalid": "Invalid email or password."
+    },
+    "logout": "Sign out",
+    "loadingSession": "Loading session…"
+  },
+  "dashboard": {
+    "welcome": "Welcome, {{name}}",
+    "subtitle": "Your daily overview will appear here.",
+    "phase": "Phase 3 — panel scaffold. Next modules will be added in upcoming phases.",
+    "role": "Role"
+  },
+  "roles": {
+    "ADMIN": "Administrator",
+    "RECEPTION": "Reception",
+    "EMPLOYEE": "Employee"
+  },
+  "lang": {
+    "switchTo": "Change language",
+    "pl": "Polski",
+    "en": "English"
+  }
+}
