@@ -5,6 +5,7 @@
   "nav": {
     "dashboard": "Panel",
     "calendar": "Kalendarz",
+    "appointments": "Wizyty",
     "clients": "Klienci",
     "employees": "Pracownicy",
     "services": "Usługi",
@@ -41,5 +42,401 @@
     "switchTo": "Zmień język",
     "pl": "Polski",
     "en": "English"
+  },
+  "common": {
+    "save": "Zapisz",
+    "saving": "Zapisywanie…",
+    "cancel": "Anuluj",
+    "loading": "Wczytywanie…",
+    "minutesShort": "min",
+    "filter": {
+      "status": "Status",
+      "activeOnly": "Aktywne",
+      "inactiveOnly": "Nieaktywne",
+      "all": "Wszystkie"
+    },
+    "status": {
+      "active": "Aktywne",
+      "inactive": "Nieaktywne",
+      "granted": "udzielona",
+      "notGranted": "brak"
+    },
+    "actions": {
+      "edit": "Edytuj",
+      "delete": "Usuń",
+      "deactivate": "Dezaktywuj",
+      "activate": "Aktywuj"
+    },
+    "prev": "Poprzednia",
+    "next": "Następna"
+  },
+  "services": {
+    "title": "Usługi",
+    "subtitle": "Katalog usług oferowanych przez salon.",
+    "empty": "Brak usług dla wybranych filtrów.",
+    "actions": {
+      "add": "Dodaj usługę"
+    },
+    "filter": {
+      "allCategories": "Wszystkie kategorie",
+      "searchPlaceholder": "Szukaj po nazwie lub opisie…"
+    },
+    "table": {
+      "name": "Nazwa",
+      "category": "Kategoria",
+      "duration": "Czas",
+      "price": "Cena",
+      "status": "Status",
+      "actions": "Akcje"
+    },
+    "form": {
+      "titleCreate": "Nowa usługa",
+      "titleEdit": "Edycja usługi",
+      "name": "Nazwa",
+      "category": "Kategoria",
+      "duration": "Czas trwania (min)",
+      "price": "Cena (PLN)",
+      "description": "Opis"
+    }
+  },
+  "clients": {
+    "title": "Klienci",
+    "subtitle": "Baza klientów salonu — bez kont, identyfikacja po telefonie.",
+    "empty": "Brak klientów dla wybranych kryteriów.",
+    "anonymized": "zanonimizowany",
+    "marketingShort": "Marketing",
+    "actions": {
+      "add": "Dodaj klienta"
+    },
+    "filter": {
+      "searchPlaceholder": "Szukaj po imieniu, nazwisku, telefonie, e-mailu…",
+      "includeAnonymized": "Pokaż zanonimizowanych"
+    },
+    "table": {
+      "name": "Imię i nazwisko",
+      "phone": "Telefon",
+      "email": "E-mail",
+      "consents": "Zgody",
+      "appointments": "Wizyt"
+    },
+    "pagination": {
+      "summary": "{{from}}–{{to}} z {{total}}",
+      "prev": "Poprzednia",
+      "next": "Następna"
+    },
+    "form": {
+      "titleCreate": "Nowy klient",
+      "titleEdit": "Edycja klienta",
+      "firstName": "Imię",
+      "lastName": "Nazwisko",
+      "phone": "Telefon",
+      "phoneHint": "Numer polski można podać bez prefiksu (np. 512 345 678).",
+      "email": "E-mail",
+      "notes": "Notatki recepcji",
+      "notesPlaceholder": "Preferencje, alergie, uwagi (widoczne dla zespołu).",
+      "rodoConsent": "Zgoda RODO zebrana",
+      "rodoConsentHint": "Zaznacz jeśli klient zaakceptował przetwarzanie danych (np. ustnie lub na papierze).",
+      "marketingConsent": "Zgoda marketingowa",
+      "marketingConsentHint": "Zaznacz jeśli klient zgodził się na komunikację promocyjną."
+    },
+    "detail": {
+      "back": "Wróć do listy",
+      "tabs": {
+        "data": "Dane",
+        "history": "Historia wizyt"
+      },
+      "historyPlaceholder": "Brak wizyt w historii.",
+      "rodoTitle": "RODO",
+      "rodoSubtitle": "Eksport danych (art. 20) i prawo do bycia zapomnianym (art. 17).",
+      "exportButton": "Eksportuj dane (JSON)",
+      "anonymizeButton": "Zanonimizuj",
+      "anonymizeConfirm": "Czy na pewno zanonimizować tego klienta? Operacja jest nieodwracalna.",
+      "anonymizeOk": "Klient zanonimizowany. Dane osobowe usunięto, wizyty pozostały.",
+      "invalidId": "Nieprawidłowy identyfikator klienta.",
+      "notFound": "Klient nie istnieje."
+    }
+  },
+  "schedules": {
+    "title": "Grafiki",
+    "subtitle": "Tygodniowe godziny pracy i wyjątki (urlopy, L4, dodatkowe dni).",
+    "employee": "Pracownik",
+    "weekly": {
+      "title": "Tygodniowy grafik",
+      "day": "Dzień",
+      "blocks": "Bloki pracy",
+      "addBlock": "Dodaj blok",
+      "removeBlock": "Usuń",
+      "dayOff": "Wolne"
+    },
+    "weekday": {
+      "0": "Niedziela",
+      "1": "Poniedziałek",
+      "2": "Wtorek",
+      "3": "Środa",
+      "4": "Czwartek",
+      "5": "Piątek",
+      "6": "Sobota"
+    },
+    "exceptions": {
+      "title": "Wyjątki",
+      "add": "Dodaj wyjątek",
+      "remove": "Usuń",
+      "empty": "Brak wyjątków w grafiku."
+    },
+    "exception": {
+      "formTitle": "Nowy wyjątek",
+      "type": "Typ",
+      "date": "Data",
+      "hours": "Godziny",
+      "startTime": "Od",
+      "endTime": "Do",
+      "reason": "Powód",
+      "reasonPlaceholder": "Krótka notatka (opcjonalnie).",
+      "types": {
+        "VACATION": "Urlop",
+        "SICK_LEAVE": "L4",
+        "TIME_OFF": "Wolne",
+        "REPLACE": "Inne godziny",
+        "EXTRA_DAY": "Dodatkowy dzień"
+      }
+    }
+  },
+  "appointments": {
+    "title": "Kalendarz wizyt",
+    "subtitle": "Wewnętrzny harmonogram salonu — kolumny pokazują pracowników w widoku dnia.",
+    "today": "Dziś",
+    "view": {
+      "day": "Dzień",
+      "week": "Tydzień"
+    },
+    "allEmployees": "Wszyscy pracownicy",
+    "noEmployees": "Brak pracowników wykonujących usługi (bookable). Dodaj specjalizacje w Pracownikach.",
+    "empty": "Brak wizyt w tym oknie.",
+    "actions": {
+      "add": "Nowa wizyta",
+      "complete": "Zakończ",
+      "noShow": "Nie przyszedł",
+      "cancel": "Anuluj wizytę"
+    },
+    "field": {
+      "client": "Klient",
+      "employee": "Pracownik",
+      "date": "Data",
+      "time": "Godzina",
+      "services": "Usługi",
+      "status": "Status",
+      "choose": "wybierz",
+      "noServices": "Brak aktywnych usług w katalogu."
+    },
+    "summary": "Razem: {{duration}} min · {{price}} zł",
+    "modal": {
+      "titleCreate": "Nowa wizyta",
+      "titleEdit": "Edycja wizyty"
+    },
+    "client": {
+      "searchPlaceholder": "Szukaj po imieniu, nazwisku lub telefonie…",
+      "noResults": "Brak pasujących klientów.",
+      "addNew": "Dodaj nowego klienta",
+      "newClientTitle": "Nowy klient",
+      "change": "zmień",
+      "requiredFirstNameAndPhone": "Imię i telefon są wymagane."
+    },
+    "errors": {
+      "clientRequired": "Wybierz klienta.",
+      "employeeRequired": "Wybierz pracownika.",
+      "servicesRequired": "Wybierz przynajmniej jedną usługę.",
+      "timeRequired": "Podaj datę i godzinę."
+    },
+    "warnings": {
+      "title": "Ostrzeżenia walidacji",
+      "confirmTitle": "Wykryto ostrzeżenia. Zapisać mimo to?",
+      "forceSave": "Zignoruj i zapisz"
+    },
+    "status": {
+      "BOOKED": "zarezerwowana",
+      "CONFIRMED": "potwierdzona",
+      "COMPLETED": "zakończona",
+      "CANCELLED": "anulowana",
+      "NO_SHOW": "nie przyszedł"
+    },
+    "cancel": {
+      "askReason": "Powód anulowania (opcjonalnie):"
+    },
+    "complete": {
+      "confirm": "Oznaczyć wizytę jako zakończoną?"
+    },
+    "noShow": {
+      "confirm": "Oznaczyć klienta jako nieobecnego?"
+    },
+    "dnd": {
+      "crossResourceBlocked": "Aby zmienić pracownika, otwórz wizytę przyciskiem edycji.",
+      "terminalBlocked": "Wizyta jest w stanie terminalnym i nie można jej już przesuwać."
+    }
+  },
+  "employees": {
+    "title": "Pracownicy",
+    "subtitle": "Konta zespołu, role i specjalizacje usługowe.",
+    "empty": "Brak pracowników dla wybranych filtrów.",
+    "you": "to Ty",
+    "bookableBadge": "Wykonuje usługi",
+    "bookableBadgeHint": "Pojawia się w kalendarzu rezerwacji i może mieć przypisane specjalizacje.",
+    "cannotDeactivateSelf": "Nie możesz dezaktywować własnego konta.",
+    "actions": {
+      "add": "Dodaj pracownika"
+    },
+    "filter": {
+      "allRoles": "Wszystkie role",
+      "searchPlaceholder": "Szukaj po imieniu, nazwisku, e-mailu…"
+    },
+    "table": {
+      "name": "Imię i nazwisko",
+      "email": "E-mail",
+      "role": "Rola",
+      "services": "Usług",
+      "status": "Status",
+      "actions": "Akcje"
+    },
+    "form": {
+      "titleCreate": "Nowy pracownik",
+      "titleEdit": "Edycja pracownika",
+      "firstName": "Imię",
+      "lastName": "Nazwisko",
+      "email": "E-mail",
+      "password": "Hasło początkowe",
+      "passwordHint": "Minimum {{n}} znaków. Pracownik powinien zmienić je po pierwszym logowaniu.",
+      "role": "Rola",
+      "color": "Kolor w kalendarzu",
+      "status": "Status konta",
+      "bookable": "Wykonuje usługi",
+      "bookableHint": "Włącz, jeśli pracownik obsługuje klientki (pojawia się w kalendarzu rezerwacji, ma specjalizacje). Recepcjonistka może być zaznaczona jako wykonująca usługi — wtedy ma rolę RECEPTION + usługi.",
+      "bookableClearConfirm": "Pracownik ma {{n}} przypisanych specjalizacji. Odznaczenie tej opcji je usunie. Kontynuować?",
+      "bio": "Opis (publiczny)",
+      "bioPlaceholder": "Krótki opis widoczny dla klientów (opcjonalny).",
+      "services": "Specjalizacje (usługi)",
+      "servicesSelected": "wybranych: {{n}}",
+      "noServices": "Brak aktywnych usług w katalogu.",
+      "selfRoleLocked": "Nie możesz zmienić swojej roli ani statusu.",
+      "passwordReset": "Reset hasła",
+      "passwordResetPlaceholder": "Nowe hasło",
+      "resetButton": "Ustaw nowe hasło",
+      "resetOk": "Hasło zaktualizowane. Aktywne sesje pracownika zostały wylogowane.",
+      "errors": {
+        "colorFormat": "Kolor musi być w formacie #RRGGBB.",
+        "passwordTooShort": "Hasło musi mieć co najmniej {{n}} znaków."
+      }
+    }
+  },
+  "notes": {
+    "title": "Notatki z wizyty",
+    "empty": "Brak notatek dla tej wizyty.",
+    "count": "{{count}} notatek",
+    "add": "Dodaj notatkę",
+    "edited": "edytowana",
+    "placeholder": "Co warto zapamiętać z tej wizyty?",
+    "shareWithTeam": "Udostępnij zespołowi",
+    "deleteConfirm": "Usunąć notatkę? Operacja jest nieodwracalna.",
+    "visibility": {
+      "EMPLOYEE": "prywatna",
+      "TEAM": "zespołowa"
+    },
+    "errors": {
+      "bodyRequired": "Treść notatki nie może być pusta."
+    }
+  },
+  "history": {
+    "searchPlaceholder": "Szukaj w treści notatek…",
+    "empty": "Klient nie ma jeszcze wizyt w historii.",
+    "noResults": "Brak wizyt z notatką pasującą do wyszukiwania.",
+    "pageOf": "Strona {{page}} z {{total}}"
+  },
+  "publicBooking": {
+    "header": "Rezerwacja online",
+    "subtitle": "Studio Piękności · zarezerwuj wizytę w 4 krokach",
+    "loginLink": "Zaloguj się do panelu",
+    "publicLink": "Zarezerwuj wizytę online",
+    "back": "Wstecz",
+    "next": "Dalej",
+    "submitting": "Wysyłanie…",
+    "loading": "Wczytywanie…",
+    "errorGeneric": "Coś poszło nie tak. Spróbuj ponownie.",
+    "steps": {
+      "services": "Usługi",
+      "employee": "Pracownik",
+      "slot": "Termin",
+      "details": "Twoje dane"
+    },
+    "services": {
+      "title": "Wybierz usługi",
+      "subtitle": "Możesz wybrać kilka — będą wykonane przez jednego pracownika podczas jednej wizyty.",
+      "empty": "Brak dostępnych usług.",
+      "selectedSummary": "Wybrane: {{n}} · {{duration}} min · {{price}} zł"
+    },
+    "employee": {
+      "title": "Wybierz pracownika",
+      "subtitle": "Pokażemy tylko te osoby, które wykonują wybrane usługi.",
+      "any": "Dowolny dostępny",
+      "anyHint": "System automatycznie dobierze pracownika do wybranego terminu.",
+      "empty": "Brak pracowników wykonujących wszystkie wybrane usługi."
+    },
+    "slot": {
+      "title": "Wybierz termin",
+      "subtitle": "Wolne godziny w wybranym dniu.",
+      "datePicker": "Data wizyty",
+      "noSlots": "Brak wolnych terminów w tym dniu. Wybierz inny.",
+      "withEmployee": "u {{name}}"
+    },
+    "details": {
+      "title": "Twoje dane",
+      "subtitle": "Wypełnij i zatwierdź rezerwację.",
+      "summary": "Rezerwujesz",
+      "firstName": "Imię",
+      "lastName": "Nazwisko (opcjonalnie)",
+      "phone": "Telefon",
+      "phoneHint": "Numer polski można podać bez prefiksu.",
+      "email": "E-mail (opcjonalnie)",
+      "rodoConsent": "Akceptuję regulamin i politykę prywatności",
+      "rodoConsentRequired": "Wymagana — bez tego nie możemy przetwarzać danych.",
+      "smsConsent": "Wyrażam zgodę na komunikację SMS w celu obsługi rezerwacji",
+      "smsConsentRequired": "Wymagana — bez tego nie wyślemy potwierdzenia.",
+      "marketingConsent": "Wyrażam zgodę na komunikację marketingową (opcjonalnie)",
+      "submit": "Zarezerwuj wizytę",
+      "errors": {
+        "firstNameRequired": "Imię jest wymagane.",
+        "phoneRequired": "Telefon jest wymagany.",
+        "rodoRequired": "Wymagana jest zgoda na przetwarzanie danych.",
+        "smsRequired": "Wymagana jest zgoda na komunikację SMS."
+      }
+    },
+    "success": {
+      "title": "Rezerwacja potwierdzona",
+      "subtitle": "Otrzymasz SMS z potwierdzeniem i przypomnieniem.",
+      "when": "Termin",
+      "who": "Pracownik",
+      "what": "Usługi",
+      "total": "Razem",
+      "linkTitle": "Twój link do zmiany lub anulowania wizyty",
+      "linkHint": "Zachowaj go — pozwoli przełożyć lub odwołać wizytę bez kontaktu z salonem.",
+      "linkCancel": "Anuluj wizytę",
+      "linkReschedule": "Przełóż wizytę",
+      "newBooking": "Nowa rezerwacja"
+    },
+    "cancel": {
+      "title": "Anuluj wizytę",
+      "subtitle": "Po anulowaniu link wygaśnie.",
+      "confirm": "Tak, anuluj wizytę",
+      "back": "Wróć",
+      "successTitle": "Wizyta anulowana",
+      "successSubtitle": "Dziękujemy za poinformowanie. Zarezerwuj inny termin gdy zechcesz.",
+      "alreadyTitle": "Link nieaktywny",
+      "alreadySubtitle": "Ta rezerwacja została już anulowana lub link wygasł."
+    },
+    "reschedule": {
+      "title": "Przełóż wizytę",
+      "subtitle": "Wybierz nowy termin u tego samego pracownika.",
+      "currentLabel": "Obecny termin",
+      "submit": "Przełóż na ten termin",
+      "successTitle": "Termin zaktualizowany",
+      "successSubtitle": "Twoja wizyta została przeniesiona."
+    }
   }
 }

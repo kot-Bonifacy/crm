@@ -1,7 +1,10 @@
 # =====================================================================
 # Backend Dockerfile — kontekst budowania = ROOT projektu (CRM/)
 # Uruchamiane przez docker-compose: build.context = .
-# Zachowuje strukture (tsconfig.base.json w roocie, backend/* nizej)
+#
+# UWAGA: monorepo z npm workspaces. Backend importuje `@crm/shared`,
+# więc instalacja musi iść z roota (`npm ci`), żeby symlink workspace
+# wskazał na lokalny `packages/shared`.
 # =====================================================================
 
 ###################
@@ -9,20 +12,35 @@
 ###################
 FROM node:20-alpine AS builder
 
+# Prisma Schema Engine + Query Engine na alpine wymagają openssl.
+RUN apk add --no-cache openssl
+
 WORKDIR /app
 
-# Cache deps
+# 1. Manifesty wszystkich workspaces (npm ci wymaga ich obecności).
+COPY package.json package-lock.json ./
+COPY tsconfig.base.json ./
 COPY backend/package.json ./backend/
-WORKDIR /app/backend
-RUN npm install
+COPY frontend/package.json ./frontend/
+COPY packages/shared/package.json ./packages/shared/
 
-# tsconfig.base.json + tsconfig backendu + zrodla
-WORKDIR /app
-COPY tsconfig.base.json ./tsconfig.base.json
+# 2. Instalacja deps całego monorepo (linki workspace → @crm/shared).
+RUN npm ci
+
+# 3. Źródła shared + backend.
+COPY packages/shared ./packages/shared
 COPY backend/tsconfig.json ./backend/tsconfig.json
 COPY backend/src ./backend/src
+COPY backend/prisma ./backend/prisma
 
+# 4. Build shared do JS (Node ESM nie umie ładować TS w runtime).
+RUN npm --workspace packages/shared run build
+
+# 5. Generate Prisma Client (pod alpine/musl).
 WORKDIR /app/backend
+RUN npx prisma generate
+
+# 6. Kompilacja TS → dist.
 RUN npm run build
 
 ###################
@@ -30,21 +48,37 @@ RUN npm run build
 ###################
 FROM node:20-alpine AS runner
 
+# Query engine i CLI Prismy korzystają z openssl w runtime.
+RUN apk add --no-cache openssl
+
 ENV NODE_ENV=production
 ENV TZ=Europe/Warsaw
 
 WORKDIR /app
 
-# Install only prod deps
-COPY backend/package.json ./
-RUN npm install --omit=dev && npm cache clean --force
+# Manifesty + lock — żeby `npm ci --omit=dev` zachował te same wersje.
+COPY package.json package-lock.json ./
+COPY backend/package.json ./backend/
+COPY frontend/package.json ./frontend/
+COPY packages/shared/package.json ./packages/shared/
 
-# Copy build output
-COPY --from=builder /app/backend/dist ./dist
+RUN npm ci --omit=dev && npm cache clean --force
 
-# Data dir (SQLite + backupy — Faza 1+)
+# Skompilowany @crm/shared (dist). package.json został już skopiowany wyżej.
+COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
+
+# Build artefakty + Prisma Client + schema/migracje.
+# Workspace hoistuje deps do /app/node_modules — Prisma Client trafia do .prisma w roocie.
+COPY --from=builder /app/backend/dist ./backend/dist
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
+COPY backend/prisma ./backend/prisma
+
+WORKDIR /app/backend
+
 RUN mkdir -p /data/backups
 
 EXPOSE 5000
 
-CMD ["node", "dist/index.js"]
+# Migracja przed startem — idempotentna.
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/index.js"]

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { Role } from '@crm/shared';
 import { useAuth } from '../features/auth/AuthContext';
 import { LangSwitcher } from '../components/LangSwitcher';
 
@@ -8,15 +9,16 @@ type NavItem = {
   to: string;
   labelKey: string;
   enabled: boolean;
+  roles?: Role[]; // jeśli ustawione — pokazuj tylko tym rolom
 };
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/', labelKey: 'nav.dashboard', enabled: true },
-  { to: '/calendar', labelKey: 'nav.calendar', enabled: false },
-  { to: '/clients', labelKey: 'nav.clients', enabled: false },
-  { to: '/employees', labelKey: 'nav.employees', enabled: false },
-  { to: '/services', labelKey: 'nav.services', enabled: false },
-  { to: '/schedules', labelKey: 'nav.schedules', enabled: false },
+  { to: '/appointments', labelKey: 'nav.appointments', enabled: true },
+  { to: '/clients', labelKey: 'nav.clients', enabled: true },
+  { to: '/employees', labelKey: 'nav.employees', enabled: true, roles: ['ADMIN'] },
+  { to: '/services', labelKey: 'nav.services', enabled: true, roles: ['ADMIN'] },
+  { to: '/schedules', labelKey: 'nav.schedules', enabled: true },
   { to: '/reports', labelKey: 'nav.reports', enabled: false },
 ];
 
@@ -53,7 +55,7 @@ export function DashboardLayout(): ReactNode {
         </div>
 
         <nav className="flex-1 space-y-1 px-2 py-2">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => !item.roles || (user && item.roles.includes(user.role))).map((item) => {
             const label = t(item.labelKey);
             if (!item.enabled) {
               return (

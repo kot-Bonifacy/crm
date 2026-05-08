@@ -5,7 +5,7 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['src/**/*.test.ts'],
-    setupFiles: ['src/__tests__/setup.ts'],
+    globalSetup: ['src/__tests__/globalSetup.ts'],
     pool: 'forks',
     forks: { singleFork: true },
     testTimeout: 20000,

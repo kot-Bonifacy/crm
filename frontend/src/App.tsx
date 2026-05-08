@@ -5,6 +5,15 @@ import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { LoginPage } from './features/auth/LoginPage';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { DashboardPage } from './features/dashboard/DashboardPage';
+import { ServicesPage } from './features/services/ServicesPage';
+import { EmployeesPage } from './features/employees/EmployeesPage';
+import { ClientsPage } from './features/clients/ClientsPage';
+import { ClientDetailPage } from './features/clients/ClientDetailPage';
+import { SchedulesPage } from './features/schedules/SchedulesPage';
+import { AppointmentsPage } from './features/appointments/AppointmentsPage';
+import { BookingWizard } from './features/publicBooking/BookingWizard';
+import { CancelPage } from './features/publicBooking/CancelPage';
+import { ReschedulePage } from './features/publicBooking/ReschedulePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -22,6 +31,11 @@ function App() {
       <BrowserRouter basename="/stronka">
         <AuthProvider>
           <Routes>
+            {/* Publiczny portal (Faza 9) — bez auth, własny layout. */}
+            <Route path="/rezerwacja" element={<BookingWizard />} />
+            <Route path="/rezerwacja/anuluj/:token" element={<CancelPage />} />
+            <Route path="/rezerwacja/przesun/:token" element={<ReschedulePage />} />
+
             <Route path="/login" element={<LoginPage />} />
             <Route
               element={
@@ -31,6 +45,26 @@ function App() {
               }
             >
               <Route index element={<DashboardPage />} />
+              <Route
+                path="services"
+                element={
+                  <ProtectedRoute roles={['ADMIN']}>
+                    <ServicesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="employees"
+                element={
+                  <ProtectedRoute roles={['ADMIN']}>
+                    <EmployeesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="clients" element={<ClientsPage />} />
+              <Route path="clients/:id" element={<ClientDetailPage />} />
+              <Route path="schedules" element={<SchedulesPage />} />
+              <Route path="appointments" element={<AppointmentsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LoginRequestSchema } from '@crm/shared';
 import axios from 'axios';
@@ -118,6 +118,12 @@ export function LoginPage() {
             {submitting ? t('auth.login.submitting') : t('auth.login.submit')}
           </button>
         </form>
+
+        <p className="mt-6 text-center text-xs text-zinc-500">
+          <Link to="/rezerwacja" className="text-brand-700 hover:underline">
+            {t('publicBooking.publicLink')} →
+          </Link>
+        </p>
       </div>
     </div>
   );

@@ -1,0 +1,471 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import type {
+  AppointmentItem,
+  AppointmentWarning,
+  ClientDetail,
+  ClientListItem,
+  ServiceItem,
+  UserDirectoryItem,
+} from '@crm/shared';
+import { useAuth } from '../auth/AuthContext';
+import { useServicesList } from '../services/api';
+import {
+  extractWarnings,
+  useAppointmentCancel,
+  useAppointmentComplete,
+  useAppointmentCreate,
+  useAppointmentNoShow,
+  useAppointmentUpdate,
+} from './api';
+import { ClientPicker } from './ClientPicker';
+import { NotesSection } from './NotesSection';
+import { extractApiError } from '../../lib/api';
+
+export type ModalInitial =
+  | { mode: 'create'; startAt: Date | null; employeeId: number | null }
+  | { mode: 'edit'; appointment: AppointmentItem };
+
+type Props = {
+  initial: ModalInitial;
+  onClose: () => void;
+  employees: UserDirectoryItem[];
+};
+
+type FormState = {
+  client: ClientDetail | ClientListItem | null;
+  employeeId: number | null;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM
+  serviceIds: number[];
+  status: 'BOOKED' | 'CONFIRMED';
+};
+
+function dateOnly(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function timeOnly(d: Date): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function buildIsoLocal(date: string, time: string): string {
+  // Interpretujemy w lokalnej strefie procesu (przeglądarka). Backend
+  // zapisuje w UTC, ale dostaje konkretny instant.
+  return new Date(`${date}T${time}:00`).toISOString();
+}
+
+function initialFormFromAppointment(a: AppointmentItem): FormState {
+  const start = new Date(a.startAt);
+  return {
+    client: {
+      id: a.client.id,
+      firstName: a.client.firstName,
+      lastName: a.client.lastName,
+      phone: a.client.phone,
+      email: null,
+      marketingConsent: false,
+      rodoConsent: false,
+      anonymizedAt: a.client.anonymizedAt,
+      appointmentsCount: 0,
+      createdAt: '',
+      updatedAt: '',
+    },
+    employeeId: a.employeeId,
+    date: dateOnly(start),
+    time: timeOnly(start),
+    serviceIds: a.services.map((s) => s.serviceId),
+    status: a.status === 'CONFIRMED' ? 'CONFIRMED' : 'BOOKED',
+  };
+}
+
+function initialFormFromCreate(initial: ModalInitial & { mode: 'create' }): FormState {
+  const startAt = initial.startAt ?? new Date();
+  return {
+    client: null,
+    employeeId: initial.employeeId,
+    date: dateOnly(startAt),
+    time: timeOnly(startAt),
+    serviceIds: [],
+    status: 'BOOKED',
+  };
+}
+
+export function AppointmentModal({ initial, onClose, employees }: Props): ReactNode {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const isEdit = initial.mode === 'edit';
+  const apt = initial.mode === 'edit' ? initial.appointment : null;
+
+  const isTerminal =
+    apt !== null && (apt.status === 'CANCELLED' || apt.status === 'COMPLETED' || apt.status === 'NO_SHOW');
+
+  const [form, setForm] = useState<FormState>(() =>
+    initial.mode === 'edit'
+      ? initialFormFromAppointment(initial.appointment)
+      : initialFormFromCreate(initial),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<AppointmentWarning[] | null>(null);
+
+  const servicesQuery = useServicesList({ active: 'true' });
+  const services = servicesQuery.data ?? [];
+
+  // Sumaryczna długość i cena z wybranych usług (snapshot z katalogu —
+  // backend bierze własny snapshot przy zapisie; tu tylko podgląd).
+  const totals = useMemo(() => {
+    const selected = services.filter((s) => form.serviceIds.includes(s.id));
+    const duration = selected.reduce((acc, s) => acc + s.durationMinutes, 0);
+    const price = selected.reduce((acc, s) => acc + Number(s.price), 0);
+    return { duration, price };
+  }, [services, form.serviceIds]);
+
+  const create = useAppointmentCreate();
+  const update = useAppointmentUpdate(apt?.id ?? 0);
+  const cancel = useAppointmentCancel(apt?.id ?? 0);
+  const complete = useAppointmentComplete(apt?.id ?? 0);
+  const noShow = useAppointmentNoShow(apt?.id ?? 0);
+
+  const canEdit = !isTerminal;
+  const canMarkOwnTerminal =
+    apt !== null && user !== null &&
+    (user.role === 'ADMIN' || user.role === 'RECEPTION' || apt.employeeId === user.id);
+
+  function patchForm<K extends keyof FormState>(key: K, value: FormState[K]): void {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function toggleService(id: number): void {
+    setForm((f) => ({
+      ...f,
+      serviceIds: f.serviceIds.includes(id)
+        ? f.serviceIds.filter((x) => x !== id)
+        : [...f.serviceIds, id],
+    }));
+  }
+
+  function validate(): string | null {
+    if (!form.client) return t('appointments.errors.clientRequired');
+    if (!form.employeeId) return t('appointments.errors.employeeRequired');
+    if (form.serviceIds.length === 0) return t('appointments.errors.servicesRequired');
+    if (!form.date || !form.time) return t('appointments.errors.timeRequired');
+    return null;
+  }
+
+  async function submit(force = false): Promise<void> {
+    setError(null);
+    const v = validate();
+    if (v) {
+      setError(v);
+      return;
+    }
+    const startAt = buildIsoLocal(form.date, form.time);
+
+    try {
+      if (isEdit && apt) {
+        await update.mutateAsync({
+          startAt,
+          employeeId: form.employeeId ?? undefined,
+          services: form.serviceIds.map((id) => ({ serviceId: id })),
+          status: form.status,
+          force,
+        });
+      } else {
+        await create.mutateAsync({
+          clientId: form.client!.id,
+          employeeId: form.employeeId!,
+          startAt,
+          services: form.serviceIds.map((id) => ({ serviceId: id })),
+          status: form.status,
+          force,
+        });
+      }
+      setWarnings(null);
+      onClose();
+    } catch (err) {
+      const w = extractWarnings(err);
+      if (w.length > 0) {
+        setWarnings(w);
+      } else {
+        setError(extractApiError(err));
+      }
+    }
+  }
+
+  async function handleCancelAppointment(): Promise<void> {
+    if (!apt) return;
+    const reason = window.prompt(t('appointments.cancel.askReason') ?? '');
+    if (reason === null) return; // anulował dialog
+    try {
+      await cancel.mutateAsync({ reason: reason || null });
+      onClose();
+    } catch (err) {
+      setError(extractApiError(err));
+    }
+  }
+
+  async function handleComplete(): Promise<void> {
+    if (!apt) return;
+    if (!window.confirm(t('appointments.complete.confirm') ?? '')) return;
+    try {
+      await complete.mutateAsync();
+      onClose();
+    } catch (err) {
+      setError(extractApiError(err));
+    }
+  }
+
+  async function handleNoShow(): Promise<void> {
+    if (!apt) return;
+    if (!window.confirm(t('appointments.noShow.confirm') ?? '')) return;
+    try {
+      await noShow.mutateAsync();
+      onClose();
+    } catch (err) {
+      setError(extractApiError(err));
+    }
+  }
+
+  // Grupowanie usług po kategorii — UI z listy specjalizacji.
+  const servicesByCategory = useMemo(() => {
+    const map = new Map<string, ServiceItem[]>();
+    for (const s of services) {
+      const cat = s.category ?? '—';
+      if (!map.has(cat)) map.set(cat, []);
+      map.get(cat)!.push(s);
+    }
+    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [services]);
+
+  const employeeOptions = employees.filter((e) => e.bookable && e.active);
+
+  return (
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-auto rounded-xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-zinc-200 p-4">
+          <h2 className="text-lg font-semibold text-zinc-900">
+            {isEdit ? t('appointments.modal.titleEdit') : t('appointments.modal.titleCreate')}
+            {apt && (
+              <span className="ml-2 text-xs uppercase text-zinc-500">
+                · {t(`appointments.status.${apt.status}`)}
+              </span>
+            )}
+          </h2>
+          <button type="button" onClick={onClose} className="text-zinc-400 hover:text-zinc-700">
+            ✕
+          </button>
+        </div>
+
+        <div className="space-y-4 p-4">
+          {/* Klient */}
+          <section>
+            <label className="mb-1 block text-sm font-medium text-zinc-700">
+              {t('appointments.field.client')}
+            </label>
+            <ClientPicker
+              value={form.client}
+              onChange={(c) => patchForm('client', c)}
+              disabled={!canEdit}
+            />
+          </section>
+
+          {/* Pracownik */}
+          <section>
+            <label className="mb-1 block text-sm font-medium text-zinc-700">
+              {t('appointments.field.employee')}
+            </label>
+            <select
+              className="input"
+              value={form.employeeId ?? ''}
+              onChange={(e) =>
+                patchForm('employeeId', e.target.value ? Number(e.target.value) : null)
+              }
+              disabled={!canEdit || (user?.role === 'EMPLOYEE')}
+            >
+              <option value="">— {t('appointments.field.choose')} —</option>
+              {employeeOptions.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.firstName} {emp.lastName}
+                </option>
+              ))}
+            </select>
+          </section>
+
+          {/* Data + godzina */}
+          <section className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-zinc-700">
+                {t('appointments.field.date')}
+              </label>
+              <input
+                type="date"
+                className="input"
+                value={form.date}
+                onChange={(e) => patchForm('date', e.target.value)}
+                disabled={!canEdit}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-zinc-700">
+                {t('appointments.field.time')}
+              </label>
+              <input
+                type="time"
+                step="900"
+                className="input"
+                value={form.time}
+                onChange={(e) => patchForm('time', e.target.value)}
+                disabled={!canEdit}
+              />
+            </div>
+          </section>
+
+          {/* Status (edycja) */}
+          {isEdit && canEdit && (
+            <section>
+              <label className="mb-1 block text-sm font-medium text-zinc-700">
+                {t('appointments.field.status')}
+              </label>
+              <select
+                className="input"
+                value={form.status}
+                onChange={(e) => patchForm('status', e.target.value as 'BOOKED' | 'CONFIRMED')}
+              >
+                <option value="BOOKED">{t('appointments.status.BOOKED')}</option>
+                <option value="CONFIRMED">{t('appointments.status.CONFIRMED')}</option>
+              </select>
+            </section>
+          )}
+
+          {/* Usługi */}
+          <section>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-sm font-medium text-zinc-700">
+                {t('appointments.field.services')}
+              </label>
+              <span className="text-xs text-zinc-500">
+                {t('appointments.summary', {
+                  duration: totals.duration,
+                  price: totals.price.toFixed(2),
+                })}
+              </span>
+            </div>
+            <div className="max-h-48 space-y-2 overflow-auto rounded-lg border border-zinc-200 p-2">
+              {servicesByCategory.length === 0 && (
+                <div className="text-sm text-zinc-500">{t('appointments.field.noServices')}</div>
+              )}
+              {servicesByCategory.map(([cat, items]) => (
+                <div key={cat}>
+                  <div className="mb-1 text-xs font-semibold uppercase text-zinc-500">{cat}</div>
+                  {items.map((s) => (
+                    <label
+                      key={s.id}
+                      className="flex items-center gap-2 rounded px-2 py-1 hover:bg-zinc-50"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.serviceIds.includes(s.id)}
+                        onChange={() => toggleService(s.id)}
+                        disabled={!canEdit}
+                      />
+                      <span className="flex-1 text-sm">{s.name}</span>
+                      <span className="text-xs text-zinc-500">
+                        {s.durationMinutes}m · {Number(s.price).toFixed(2)} zł
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Warnings */}
+          {warnings && warnings.length > 0 && (
+            <section className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+              <div className="mb-2 text-sm font-semibold text-amber-900">
+                {t('appointments.warnings.title')}
+              </div>
+              <ul className="mb-3 list-disc pl-5 text-sm text-amber-900">
+                {warnings.map((w, i) => (
+                  <li key={i}>{w.message}</li>
+                ))}
+              </ul>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void submit(true)}
+                  className="btn-primary"
+                >
+                  {t('appointments.warnings.forceSave')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWarnings(null)}
+                  className="btn-secondary"
+                >
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {error && <div className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</div>}
+
+          {/* Notatki — dostępne tylko dla istniejącej wizyty (po zapisie). */}
+          {isEdit && apt && <NotesSection appointmentId={apt.id} />}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 p-4">
+          <div className="flex gap-2">
+            {isEdit && !isTerminal && canMarkOwnTerminal && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void handleComplete()}
+                  className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
+                >
+                  {t('appointments.actions.complete')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleNoShow()}
+                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-50"
+                >
+                  {t('appointments.actions.noShow')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCancelAppointment()}
+                  className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 hover:bg-red-100"
+                >
+                  {t('appointments.actions.cancel')}
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="btn-secondary">
+              {t('common.cancel')}
+            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => void submit(false)}
+                disabled={create.isPending || update.isPending}
+                className="btn-primary"
+              >
+                {create.isPending || update.isPending
+                  ? t('common.saving')
+                  : t('common.save')}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

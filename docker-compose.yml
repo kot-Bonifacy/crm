@@ -19,6 +19,10 @@ services:
       dockerfile: backend/Dockerfile
     container_name: crm-backend
     restart: unless-stopped
+    # Wczytuje całe .env (JWT_SECRET, JWT_REFRESH_SECRET itd.); poniższe
+    # `environment:` nadpisuje konkretne klucze właściwe trybowi dockerowemu.
+    env_file:
+      - .env
     environment:
       NODE_ENV: production
       PORT: 5000

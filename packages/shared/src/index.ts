@@ -93,6 +93,7 @@ export const AuthUserSchema = z.object({
   lastName: z.string(),
   role: RoleSchema,
   active: z.boolean(),
+  bookable: z.boolean(),
   color: z.string().nullable(),
 });
 export type AuthUser = z.infer<typeof AuthUserSchema>;
@@ -111,3 +112,866 @@ export type RefreshResponse = {
 export type MeResponse = {
   user: AuthUser;
 };
+
+// ---------------------------------------------------------------------
+// Wspólne walidatory pól
+// ---------------------------------------------------------------------
+
+export const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+const HEX_COLOR_MSG = 'Kolor musi być w formacie #RRGGBB.';
+
+export const PASSWORD_MIN_LENGTH = 8;
+const passwordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Hasło musi mieć co najmniej ${PASSWORD_MIN_LENGTH} znaków.`)
+  .max(72, 'Hasło może mieć najwyżej 72 znaki.'); // bcrypt limit
+
+const colorSchema = z
+  .string()
+  .regex(HEX_COLOR_REGEX, HEX_COLOR_MSG)
+  .nullable()
+  .optional();
+
+const trimmedNonEmpty = (label: string, max = 100) =>
+  z.string().trim().min(1, `${label} jest wymagane.`).max(max);
+
+// ---------------------------------------------------------------------
+// Faza 4 — Users (panel pracowniczy)
+// ---------------------------------------------------------------------
+
+/** Filtr listy użytkowników (admin). */
+export const UserListQuerySchema = z.object({
+  active: z
+    .enum(['true', 'false', 'all'])
+    .optional()
+    .default('true'),
+  role: RoleSchema.optional(),
+  search: z.string().trim().max(100).optional(),
+});
+export type UserListQuery = z.infer<typeof UserListQuerySchema>;
+
+export const UserCreateSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Nieprawidłowy adres e-mail.'),
+  password: passwordSchema,
+  firstName: trimmedNonEmpty('Imię', 50),
+  lastName: trimmedNonEmpty('Nazwisko', 80),
+  role: RoleSchema,
+  bookable: z.boolean().optional().default(false),
+  color: colorSchema,
+  bio: z.string().trim().max(500).nullable().optional(),
+});
+export type UserCreateRequest = z.infer<typeof UserCreateSchema>;
+
+export const UserUpdateSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email('Nieprawidłowy adres e-mail.').optional(),
+    firstName: trimmedNonEmpty('Imię', 50).optional(),
+    lastName: trimmedNonEmpty('Nazwisko', 80).optional(),
+    role: RoleSchema.optional(),
+    active: z.boolean().optional(),
+    bookable: z.boolean().optional(),
+    color: colorSchema,
+    bio: z.string().trim().max(500).nullable().optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'Brak pól do zaktualizowania.' });
+export type UserUpdateRequest = z.infer<typeof UserUpdateSchema>;
+
+export const PasswordResetSchema = z.object({
+  password: passwordSchema,
+});
+export type PasswordResetRequest = z.infer<typeof PasswordResetSchema>;
+
+/** PUT /users/:id/services — pełna podmiana listy specjalizacji. */
+export const UserServicesUpdateSchema = z.object({
+  serviceIds: z.array(z.number().int().positive()).max(200),
+});
+export type UserServicesUpdateRequest = z.infer<typeof UserServicesUpdateSchema>;
+
+export type UserListItem = {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: Role;
+  active: boolean;
+  bookable: boolean;
+  color: string | null;
+  bio: string | null;
+  servicesCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type UserDetail = Omit<UserListItem, 'servicesCount'> & {
+  serviceIds: number[];
+};
+
+/**
+ * Skrócony katalog pracowników — dla modułów, które potrzebują wybrać "kto"
+ * (grafik, wizyty, raporty) bez dostępu do pełnych danych HR. Endpoint
+ * `GET /users/directory` zwraca to wszystkim zalogowanym (matryca uprawnień
+ * F4 ogranicza pełny `GET /users` do admina, ale RECEPTION musi móc wybrać
+ * pracownika np. przy ustawianiu urlopu).
+ *
+ * Filtr `?bookable=true` zwraca tylko pracowników, którzy wykonują usługi
+ * (kalendarz wizyt, portal publiczny). Bez filtra — wszyscy aktywni
+ * (np. grafik recepcji też trzeba móc edytować).
+ */
+export type UserDirectoryItem = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  role: Role;
+  bookable: boolean;
+  color: string | null;
+  active: boolean;
+};
+
+export const UserDirectoryQuerySchema = z.object({
+  bookable: z.enum(['true', 'false']).optional(),
+});
+export type UserDirectoryQuery = z.infer<typeof UserDirectoryQuerySchema>;
+
+// ---------------------------------------------------------------------
+// Faza 4 — Services (katalog usług)
+// ---------------------------------------------------------------------
+
+const priceSchema = z
+  .union([z.string(), z.number()])
+  .transform((v) => (typeof v === 'number' ? v.toFixed(2) : v.trim()))
+  .pipe(
+    z
+      .string()
+      .regex(/^\d{1,8}(\.\d{1,2})?$/, 'Cena musi być liczbą (np. 120.00).')
+      .refine((v) => Number(v) >= 0, 'Cena nie może być ujemna.'),
+  );
+
+export const ServiceCreateSchema = z.object({
+  name: trimmedNonEmpty('Nazwa', 120),
+  description: z.string().trim().max(1000).nullable().optional(),
+  durationMinutes: z
+    .number()
+    .int('Czas trwania musi być pełnymi minutami.')
+    .min(5, 'Minimalny czas trwania to 5 minut.')
+    .max(8 * 60, 'Maksymalny czas trwania to 8 godzin.'),
+  price: priceSchema,
+  category: z.string().trim().max(60).nullable().optional(),
+});
+export type ServiceCreateRequest = z.infer<typeof ServiceCreateSchema>;
+
+export const ServiceUpdateSchema = z
+  .object({
+    name: trimmedNonEmpty('Nazwa', 120).optional(),
+    description: z.string().trim().max(1000).nullable().optional(),
+    durationMinutes: z
+      .number()
+      .int()
+      .min(5)
+      .max(8 * 60)
+      .optional(),
+    price: priceSchema.optional(),
+    category: z.string().trim().max(60).nullable().optional(),
+    active: z.boolean().optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'Brak pól do zaktualizowania.' });
+export type ServiceUpdateRequest = z.infer<typeof ServiceUpdateSchema>;
+
+export const ServiceListQuerySchema = z.object({
+  active: z.enum(['true', 'false', 'all']).optional().default('true'),
+  category: z.string().trim().max(60).optional(),
+  search: z.string().trim().max(100).optional(),
+});
+export type ServiceListQuery = z.infer<typeof ServiceListQuerySchema>;
+
+export type ServiceItem = {
+  id: number;
+  name: string;
+  description: string | null;
+  durationMinutes: number;
+  price: string; // Decimal jako string, np. "120.00"
+  category: string | null;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+// ---------------------------------------------------------------------
+// Faza 5 — Clients (klienci salonu, bez konta)
+// ---------------------------------------------------------------------
+
+/**
+ * Numer telefonu — wymagany. Akceptujemy dowolne znaki na wejściu (cyfry,
+ * spacje, myślniki, +, nawiasy); normalizację do E.164 robi backend
+ * przez libphonenumber-js (domyślny region: PL).
+ *
+ * Tu tylko podstawowa walidacja długości — żeby nie puszczać pustych
+ * stringów ani ekstremalnie długich payloadów. Rzeczywista poprawność
+ * weryfikowana po normalizacji.
+ */
+const phoneInputSchema = z
+  .string()
+  .trim()
+  .min(6, 'Numer telefonu jest wymagany.')
+  .max(32, 'Numer telefonu jest za długi.');
+
+const emailOptionalSchema = z
+  .union([z.literal(''), z.string().trim().toLowerCase().email('Nieprawidłowy adres e-mail.')])
+  .transform((v) => (v === '' ? null : v))
+  .nullable()
+  .optional();
+
+export const ClientCreateSchema = z.object({
+  firstName: trimmedNonEmpty('Imię', 50),
+  lastName: z.string().trim().max(80).nullable().optional(),
+  phone: phoneInputSchema,
+  email: emailOptionalSchema,
+  notes: z.string().trim().max(2000).nullable().optional(),
+  marketingConsent: z.boolean().optional().default(false),
+  rodoConsent: z.boolean().optional().default(false),
+});
+export type ClientCreateRequest = z.infer<typeof ClientCreateSchema>;
+
+export const ClientUpdateSchema = z
+  .object({
+    firstName: trimmedNonEmpty('Imię', 50).optional(),
+    lastName: z.string().trim().max(80).nullable().optional(),
+    phone: phoneInputSchema.optional(),
+    email: emailOptionalSchema,
+    notes: z.string().trim().max(2000).nullable().optional(),
+    marketingConsent: z.boolean().optional(),
+    rodoConsent: z.boolean().optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'Brak pól do zaktualizowania.' });
+export type ClientUpdateRequest = z.infer<typeof ClientUpdateSchema>;
+
+export const ClientListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  includeAnonymized: z.enum(['true', 'false']).optional().default('false'),
+});
+export type ClientListQuery = z.infer<typeof ClientListQuerySchema>;
+
+export type ClientListItem = {
+  id: number;
+  firstName: string;
+  lastName: string | null;
+  phone: string; // E.164
+  email: string | null;
+  marketingConsent: boolean;
+  rodoConsent: boolean;
+  anonymizedAt: string | null;
+  appointmentsCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ClientDetail = {
+  id: number;
+  firstName: string;
+  lastName: string | null;
+  phone: string;
+  email: string | null;
+  notes: string | null;
+  marketingConsent: boolean;
+  rodoConsent: boolean;
+  rodoConsentAt: string | null;
+  anonymizedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ClientListResponse = {
+  items: ClientListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+/**
+ * Normalizuje tekst do porównań wyszukiwarki (case-insensitive,
+ * bez polskich diakrytyków). NFD rozkłada większość znaków
+ * (ą/ć/ę/ń/ó/ś/ź/ż → litera + combining mark, marka usuwana regexem),
+ * ale `Ł/ł` to osobny code point bez dekompozycji — podmieniamy ręcznie.
+ *
+ * Stosowane:
+ *   - przy budowie kolumny `Client.searchKey` (po stronie BE),
+ *   - przy normalizacji query użytkownika przed `contains`.
+ *
+ * Przykłady:
+ *   "Wójcik"  → "wojcik"
+ *   "Łukasz"  → "lukasz"
+ *   "Żarówa"  → "zarowa"
+ */
+const COMBINING_MARKS = new RegExp('[\\u0300-\\u036f]', 'g');
+
+export function normalizeSearch(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(COMBINING_MARKS, '')
+    .replace(/ł/g, 'l');
+}
+
+/** Eksport danych klienta (RODO art. 20). */
+export type ClientExport = {
+  client: ClientDetail;
+  appointments: Array<{
+    id: number;
+    startAt: string;
+    endAt: string;
+    status: AppointmentStatus;
+    employeeId: number;
+    totalPrice: string;
+    services: Array<{ name: string; durationMinutes: number; price: string }>;
+  }>;
+  exportedAt: string;
+};
+
+// ---------------------------------------------------------------------
+// Faza 6 — Grafiki pracy + wyjątki
+// ---------------------------------------------------------------------
+
+/**
+ * Format godziny "HH:MM" w 24h. Wymuszone zero-padding (np. "09:00", "17:30")
+ * — dzięki temu porównania jako stringi działają jak porównania czasowe.
+ */
+export const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+const TIME_MSG = 'Godzina musi być w formacie HH:MM (np. 09:00).';
+
+const timeStringSchema = z.string().regex(TIME_REGEX, TIME_MSG);
+
+/** Dni tygodnia: 0=niedziela, 1=poniedziałek, …, 6=sobota (zgodnie z `Date.getDay()`). */
+export const WeekdaySchema = z.number().int().min(0).max(6);
+export type Weekday = z.infer<typeof WeekdaySchema>;
+
+/**
+ * Pojedynczy blok pracy w danym dniu tygodnia. Pracownik może mieć w jednym
+ * dniu N bloków (np. 09:00–13:00 i 15:00–19:00 z przerwą obiadową).
+ *
+ * Walidacja `endTime > startTime` jest po stronie schematu, kolizja bloków
+ * w obrębie dnia — w warstwie service'u (zna kontekst całego tygodnia).
+ */
+export const ScheduleBlockSchema = z
+  .object({
+    weekday: WeekdaySchema,
+    startTime: timeStringSchema,
+    endTime: timeStringSchema,
+  })
+  .refine((b) => b.endTime > b.startTime, {
+    message: 'Koniec pracy musi być po jej początku.',
+    path: ['endTime'],
+  });
+export type ScheduleBlock = z.infer<typeof ScheduleBlockSchema>;
+
+/** PUT /schedules/:userId — zastępuje pełen tygodniowy grafik (MVP, jeden aktywny). */
+export const WeeklySchedulePutSchema = z.object({
+  blocks: z.array(ScheduleBlockSchema).max(7 * 8, 'Za dużo bloków pracy.'),
+});
+export type WeeklySchedulePut = z.infer<typeof WeeklySchedulePutSchema>;
+
+export type WeeklyScheduleResponse = {
+  userId: number;
+  blocks: Array<ScheduleBlock & { id: number }>;
+};
+
+/**
+ * Wyjątek w grafiku — urlop / L4 / wolne / inne godziny / dodatkowy dzień.
+ * - VACATION / SICK_LEAVE / TIME_OFF: pracownik niedostępny w `date`.
+ *   `startTime`/`endTime` ignorowane.
+ * - REPLACE: dla `date` zastępujemy okno pracy pochodzące ze stałego grafiku
+ *   (`startTime`/`endTime` wymagane).
+ * - EXTRA_DAY: dodajemy dzień pracy, którego nie ma w stałym grafiku
+ *   (`startTime`/`endTime` wymagane).
+ */
+export const ScheduleExceptionCreateSchema = z
+  .object({
+    userId: z.number().int().positive(),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.'),
+    type: ExceptionTypeSchema,
+    startTime: timeStringSchema.optional(),
+    endTime: timeStringSchema.optional(),
+    reason: z.string().trim().max(500).nullable().optional(),
+  })
+  .superRefine((v, ctx) => {
+    const needsTime = v.type === 'REPLACE' || v.type === 'EXTRA_DAY';
+    if (needsTime) {
+      if (!v.startTime) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Dla REPLACE / EXTRA_DAY wymagana jest godzina rozpoczęcia.',
+          path: ['startTime'],
+        });
+      }
+      if (!v.endTime) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Dla REPLACE / EXTRA_DAY wymagana jest godzina zakończenia.',
+          path: ['endTime'],
+        });
+      }
+      if (v.startTime && v.endTime && v.endTime <= v.startTime) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Koniec pracy musi być po jej początku.',
+          path: ['endTime'],
+        });
+      }
+    }
+  });
+export type ScheduleExceptionCreate = z.infer<typeof ScheduleExceptionCreateSchema>;
+
+export const ScheduleExceptionListQuerySchema = z.object({
+  userId: z.coerce.number().int().positive().optional(),
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.')
+    .optional(),
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.')
+    .optional(),
+});
+export type ScheduleExceptionListQuery = z.infer<typeof ScheduleExceptionListQuerySchema>;
+
+export type ScheduleExceptionItem = {
+  id: number;
+  userId: number;
+  date: string; // ISO YYYY-MM-DD (znormalizowane do 00:00 UTC w bazie)
+  type: ExceptionType;
+  startTime: string | null;
+  endTime: string | null;
+  reason: string | null;
+};
+
+/**
+ * Skrót kolidującej wizyty — payload `details` przy 409, kiedy próbujemy
+ * dodać nieobecność (VACATION/SICK_LEAVE/TIME_OFF) na dzień, w którym
+ * pracownik ma już zarezerwowane wizyty (BOOKED/CONFIRMED).
+ */
+export type ConflictingAppointment = {
+  id: number;
+  startAt: string; // ISO
+  endAt: string;
+  status: AppointmentStatus;
+  clientName: string;
+};
+
+// ---------------------------------------------------------------------
+// Faza 7 — Wizyty (wewnętrzny kalendarz)
+// ---------------------------------------------------------------------
+
+/**
+ * ISO 8601 datetime z opcjonalną strefą. Frontend wysyła pełen ISO
+ * (np. "2026-05-12T10:30:00+02:00" lub "...Z"). Zod tylko sprawdza,
+ * że Date.parse zwraca poprawny moment.
+ */
+const isoDateTimeSchema = z
+  .string()
+  .min(10)
+  .refine((v) => !Number.isNaN(Date.parse(v)), {
+    message: 'Nieprawidłowy format daty/czasu (oczekiwane ISO 8601).',
+  });
+
+const isoDateOnlySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.');
+
+/**
+ * Pojedyncza usługa w wizycie (wejście). `order` opcjonalny — jeśli
+ * pominięte, backend nadaje kolejność wg pozycji w tablicy.
+ */
+export const AppointmentServiceInputSchema = z.object({
+  serviceId: z.number().int().positive(),
+  order: z.number().int().min(0).max(50).optional(),
+});
+export type AppointmentServiceInput = z.infer<typeof AppointmentServiceInputSchema>;
+
+/**
+ * POST /appointments — utworzenie wizyty z panelu (source=STAFF).
+ * `force=true` pozwala zignorować ostrzeżenia walidacji biznesowej
+ * (poza grafikiem / kolizja / urlop / pracownik bez specjalizacji).
+ * Walidacja techniczna (istnienie zasobów, format daty) zawsze obowiązuje.
+ */
+export const AppointmentCreateSchema = z.object({
+  clientId: z.number().int().positive(),
+  employeeId: z.number().int().positive(),
+  startAt: isoDateTimeSchema,
+  services: z.array(AppointmentServiceInputSchema).min(1, 'Wizyta wymaga co najmniej jednej usługi.').max(20),
+  status: AppointmentStatusSchema.optional(),
+  force: z.boolean().optional(),
+});
+export type AppointmentCreateRequest = z.infer<typeof AppointmentCreateSchema>;
+
+/**
+ * PATCH /appointments/:id — zmiana godziny / pracownika / usług / statusu.
+ * Wszystkie pola opcjonalne; pusty obiekt odrzucony. Status COMPLETED /
+ * NO_SHOW / CANCELLED przepuszczamy do dedykowanych endpointów (RBAC i
+ * dodatkowy stan typu cancelledAt). Tutaj dozwolone tylko BOOKED/CONFIRMED.
+ */
+export const AppointmentUpdateSchema = z
+  .object({
+    employeeId: z.number().int().positive().optional(),
+    startAt: isoDateTimeSchema.optional(),
+    services: z.array(AppointmentServiceInputSchema).min(1).max(20).optional(),
+    status: z.enum(['BOOKED', 'CONFIRMED']).optional(),
+    force: z.boolean().optional(),
+  })
+  .refine(
+    (v) =>
+      v.employeeId !== undefined ||
+      v.startAt !== undefined ||
+      v.services !== undefined ||
+      v.status !== undefined,
+    { message: 'Brak pól do zaktualizowania.' },
+  );
+export type AppointmentUpdateRequest = z.infer<typeof AppointmentUpdateSchema>;
+
+/** POST /appointments/:id/cancel */
+export const AppointmentCancelSchema = z.object({
+  reason: z.string().trim().max(500).nullable().optional(),
+});
+export type AppointmentCancelRequest = z.infer<typeof AppointmentCancelSchema>;
+
+/**
+ * GET /appointments?from&to&employeeId&clientId&status
+ * - from/to: dni kalendarzowe ("YYYY-MM-DD"), interpretowane jako
+ *   [from 00:00, to 23:59:59.999] w strefie procesu. Domyślnie:
+ *   ostatnie 7 dni od dziś (bezpieczna wartość, gdyby ktoś zapomniał o filtrze).
+ * - status: filtr (lista przez powtórzenie param-u).
+ */
+export const AppointmentListQuerySchema = z.object({
+  from: isoDateOnlySchema.optional(),
+  to: isoDateOnlySchema.optional(),
+  employeeId: z.coerce.number().int().positive().optional(),
+  clientId: z.coerce.number().int().positive().optional(),
+  status: AppointmentStatusSchema.optional(),
+});
+export type AppointmentListQuery = z.infer<typeof AppointmentListQuerySchema>;
+
+/**
+ * Ostrzeżenia walidacji biznesowej. Pole `details.warnings` w odpowiedzi 409
+ * przy braku flagi `force`. Kod każdego ostrzeżenia jest stabilny — UI mapuje
+ * go na komunikat i dialog "zignorować i zapisać?".
+ */
+export type AppointmentWarning =
+  | { code: 'EMPLOYEE_INACTIVE'; message: string }
+  | { code: 'EMPLOYEE_NOT_BOOKABLE'; message: string }
+  | { code: 'SERVICE_NOT_OFFERED'; serviceIds: number[]; message: string }
+  | { code: 'OUT_OF_SCHEDULE'; message: string }
+  | { code: 'EXCEPTION_DAY_OFF'; exceptionType: ExceptionType; message: string }
+  | { code: 'OVERLAP'; appointments: ConflictingAppointment[]; message: string }
+  | { code: 'PAST_DATETIME'; message: string };
+
+export type AppointmentClientSummary = {
+  id: number;
+  firstName: string;
+  lastName: string | null;
+  phone: string;
+  anonymizedAt: string | null;
+};
+
+export type AppointmentEmployeeSummary = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  color: string | null;
+};
+
+export type AppointmentServiceSnapshot = {
+  id: number;
+  serviceId: number;
+  name: string;
+  durationMinutes: number;
+  price: string; // Decimal jako string "120.00"
+  order: number;
+};
+
+/**
+ * Pełny DTO wizyty — używamy tego samego kształtu w liście i w detalu
+ * (rozsądny rozmiar, jedna podróż do bazy z `include`, brak nadmiernego
+ * paginowania — listy będą filtrowane wąskimi oknami czasu).
+ */
+export type AppointmentItem = {
+  id: number;
+  clientId: number;
+  employeeId: number;
+  startAt: string; // ISO
+  endAt: string;
+  status: AppointmentStatus;
+  source: AppointmentSource;
+  totalPrice: string;
+  totalDuration: number;
+  cancelledAt: string | null;
+  cancelledReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  client: AppointmentClientSummary;
+  employee: AppointmentEmployeeSummary;
+  services: AppointmentServiceSnapshot[];
+};
+
+/**
+ * Stałe statusy używane przy walidacji listy/PATCH:
+ * statusy "terminalne" (CANCELLED/COMPLETED/NO_SHOW) ustawiane są wyłącznie
+ * przez dedykowane endpointy (`/cancel`, `/complete`, `/no-show`), żeby
+ * pilnować audytu i pól `cancelledAt`/`cancelledReason`.
+ */
+export const APPOINTMENT_TERMINAL_STATUSES: readonly AppointmentStatus[] = [
+  'CANCELLED',
+  'COMPLETED',
+  'NO_SHOW',
+] as const;
+
+// ---------------------------------------------------------------------
+// Faza 8 — Notatki z wizyt + historia klienta
+// ---------------------------------------------------------------------
+
+/**
+ * Notatka z wizyty. `visibility`:
+ *   - EMPLOYEE — widzi tylko autor i ADMIN (notatka prywatna pracownika).
+ *   - TEAM     — widzi cały zespół (RECEPTION/EMPLOYEE/ADMIN).
+ *
+ * Tworzenie i edycja zgodne z matrycą RBAC sekcji 6 CLAUDE.md:
+ *   - autor zawsze może edytować/kasować swoje (bez okna czasowego),
+ *   - ADMIN może edytować/kasować dowolne,
+ *   - EMPLOYEE może dodawać tylko do własnych wizyt (RBAC F7),
+ *   - notatki można dopisywać niezależnie od statusu wizyty
+ *     (CANCELLED/NO_SHOW również — np. "klientka odwołała w ostatniej chwili").
+ */
+export const NoteCreateSchema = z.object({
+  body: z.string().trim().min(1, 'Treść notatki jest wymagana.').max(5000),
+  visibility: NoteVisibilitySchema.optional().default('EMPLOYEE'),
+});
+export type NoteCreateRequest = z.infer<typeof NoteCreateSchema>;
+
+export const NoteUpdateSchema = z
+  .object({
+    body: z.string().trim().min(1, 'Treść notatki jest wymagana.').max(5000).optional(),
+    visibility: NoteVisibilitySchema.optional(),
+  })
+  .refine((v) => v.body !== undefined || v.visibility !== undefined, {
+    message: 'Brak pól do zaktualizowania.',
+  });
+export type NoteUpdateRequest = z.infer<typeof NoteUpdateSchema>;
+
+export type NoteAuthorSummary = {
+  id: number;
+  firstName: string;
+  lastName: string;
+};
+
+export type NoteItem = {
+  id: number;
+  appointmentId: number;
+  authorId: number;
+  author: NoteAuthorSummary;
+  body: string;
+  visibility: NoteVisibility;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/**
+ * GET /clients/:id/history — wizyty klienta wraz z widocznymi dla viewera
+ * notatkami. `search` filtruje po treści notatek (zwracamy wizyty, których
+ * przynajmniej jedna widoczna dla viewera notatka pasuje do searcha).
+ * Bez `search` zwracamy wszystkie wizyty klienta.
+ */
+export const ClientHistoryQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type ClientHistoryQuery = z.infer<typeof ClientHistoryQuerySchema>;
+
+export type ClientHistoryItem = {
+  id: number; // appointmentId
+  startAt: string;
+  endAt: string;
+  status: AppointmentStatus;
+  totalPrice: string;
+  totalDuration: number;
+  employee: AppointmentEmployeeSummary;
+  services: Array<{ id: number; name: string; durationMinutes: number; price: string }>;
+  notes: NoteItem[];
+};
+
+export type ClientHistoryResponse = {
+  items: ClientHistoryItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+// ---------------------------------------------------------------------
+// Faza 9 — Publiczny portal rezerwacyjny
+// ---------------------------------------------------------------------
+
+/**
+ * Lekkie DTO usługi dla portalu publicznego — bez `active`, `createdAt` itp.
+ * Zwracamy wyłącznie aktywne usługi (filtr po stronie service'u).
+ */
+export type PublicServiceItem = {
+  id: number;
+  name: string;
+  description: string | null;
+  durationMinutes: number;
+  price: string;
+  category: string | null;
+};
+
+/**
+ * Lekkie DTO pracownika dla portalu publicznego — tylko ci aktywni i bookable,
+ * którzy wykonują wszystkie wybrane usługi (jeśli `serviceIds` podane). Bez
+ * emaila/grafiku — żeby nie ujawniać danych HR.
+ */
+export type PublicEmployeeItem = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  bio: string | null;
+  color: string | null;
+};
+
+/**
+ * GET /public/employees?serviceIds=1,2 — filtr przez CSV w jednym query param.
+ * Brak `serviceIds` = wszyscy aktywni bookable.
+ */
+export const PublicEmployeesQuerySchema = z.object({
+  serviceIds: z
+    .string()
+    .trim()
+    .regex(/^\d+(,\d+)*$/, 'serviceIds musi być listą liczb oddzielonych przecinkiem.')
+    .optional(),
+});
+export type PublicEmployeesQuery = z.infer<typeof PublicEmployeesQuerySchema>;
+
+/**
+ * GET /public/availability?serviceIds=1,2&employeeId=3&date=YYYY-MM-DD
+ *   - `serviceIds` wymagane (CSV),
+ *   - `employeeId` opcjonalny — jeśli pominięty, wybieramy pracownika
+ *      automatycznie (pierwszy dostępny wg ID, deterministycznie),
+ *   - `date` wymagane.
+ *
+ * Backend egzekwuje:
+ *   - data nie wcześniej niż dzisiaj (lokalnie),
+ *   - data nie później niż MAX_BOOKING_HORIZON_DAYS od dziś,
+ *   - dla `date == today` slot >= now + MIN_LEAD_TIME_MINUTES.
+ */
+export const PublicAvailabilityQuerySchema = z.object({
+  serviceIds: z
+    .string()
+    .trim()
+    .regex(/^\d+(,\d+)*$/, 'serviceIds musi być listą liczb oddzielonych przecinkiem.'),
+  employeeId: z.coerce.number().int().positive().optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.'),
+});
+export type PublicAvailabilityQuery = z.infer<typeof PublicAvailabilityQuerySchema>;
+
+/**
+ * Pojedynczy wolny slot — pełen ISO datetime (z offsetem). Zawiera
+ * `employeeId` nawet gdy klient nie wskazał konkretnego pracownika
+ * (backend wybrał deterministycznie). Frontend wyświetla godzinę,
+ * a employeeId wysyła z powrotem przy POST.
+ */
+export type PublicAvailabilitySlot = {
+  startAt: string;
+  endAt: string;
+  employeeId: number;
+  employeeFirstName: string;
+  employeeLastName: string;
+};
+
+export type PublicAvailabilityResponse = {
+  date: string;
+  slots: PublicAvailabilitySlot[];
+};
+
+/**
+ * Dane klienta przy rezerwacji publicznej (Faza 9):
+ *   - `firstName` i `phone` wymagane (telefon to klucz SMS i unikatowy
+ *      identyfikator klienta),
+ *   - `lastName` i `email` opcjonalne,
+ *   - `rodoConsent` MUSI być `true` (zgoda na przetwarzanie),
+ *   - `smsConsent` MUSI być `true` (bez SMS nie wyślemy potwierdzenia),
+ *   - `marketingConsent` opcjonalny.
+ *
+ * Po stronie BE: telefon normalizowany do E.164 (libphonenumber-js).
+ * Find-or-create po znormalizowanym telefonie — istniejący klient
+ * jest reuse'owany (z aktualizacją imienia, jeśli się zmieniło).
+ */
+export const PublicBookingClientSchema = z.object({
+  firstName: trimmedNonEmpty('Imię', 50),
+  lastName: z.string().trim().max(80).nullable().optional(),
+  phone: phoneInputSchema,
+  email: emailOptionalSchema,
+  rodoConsent: z
+    .boolean()
+    .refine((v) => v === true, 'Wymagana jest zgoda na przetwarzanie danych.'),
+  smsConsent: z
+    .boolean()
+    .refine((v) => v === true, 'Wymagana jest zgoda na komunikację SMS.'),
+  marketingConsent: z.boolean().optional().default(false),
+});
+export type PublicBookingClient = z.infer<typeof PublicBookingClientSchema>;
+
+export const PublicBookingCreateSchema = z.object({
+  serviceIds: z.array(z.number().int().positive()).min(1).max(10),
+  employeeId: z.number().int().positive(),
+  startAt: isoDateTimeSchema,
+  client: PublicBookingClientSchema,
+});
+export type PublicBookingCreateRequest = z.infer<typeof PublicBookingCreateSchema>;
+
+/**
+ * Odpowiedź po POST /public/bookings — kompletny opis utworzonej wizyty,
+ * z `cancelToken` (UUID v4). UI portalu wyświetla `cancelToken` jako
+ * podstrony /rezerwacja/anuluj/:token i /rezerwacja/przesun/:token.
+ *
+ * Po Fazie 10 ten sam token wjeżdża do treści SMS-a.
+ */
+export type PublicBookingCreatedResponse = {
+  appointmentId: number;
+  cancelToken: string;
+  cancelTokenExpiresAt: string; // ISO
+  startAt: string;
+  endAt: string;
+  totalPrice: string;
+  totalDuration: number;
+  employee: { id: number; firstName: string; lastName: string };
+  services: Array<{ id: number; name: string; durationMinutes: number; price: string }>;
+};
+
+/**
+ * GET /public/bookings/:cancelToken — podgląd rezerwacji po tokenie.
+ * Zwraca 404 dla:
+ *   - tokena nieistniejącego,
+ *   - tokena wygasłego (cancelTokenExpiresAt < now),
+ *   - tokena unieważnionego (po cancel ustawiamy cancelToken=null).
+ *
+ * Status wizyty oddany w polu `status` — dla CANCELLED UI pokazuje
+ * "ta wizyta została anulowana", ale w MVP tokeny po cancel są
+ * inwalidowane, więc to nie wystąpi (pozostawione dla przyszłej elastyczności).
+ */
+export type PublicBookingDetail = {
+  id: number;
+  startAt: string;
+  endAt: string;
+  status: AppointmentStatus;
+  totalPrice: string;
+  totalDuration: number;
+  employee: { id: number; firstName: string; lastName: string };
+  client: { firstName: string; lastName: string | null; phone: string };
+  services: Array<{ id: number; name: string; durationMinutes: number; price: string }>;
+};
+
+/** POST /public/bookings/:cancelToken/cancel — bez body. */
+
+/** POST /public/bookings/:cancelToken/reschedule — tylko zmiana terminu. */
+export const PublicBookingRescheduleSchema = z.object({
+  startAt: isoDateTimeSchema,
+});
+export type PublicBookingRescheduleRequest = z.infer<typeof PublicBookingRescheduleSchema>;

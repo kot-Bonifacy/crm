@@ -31,6 +31,12 @@ model User {
   // role ∈ "ADMIN" | "RECEPTION" | "EMPLOYEE"
   role         String
   active       Boolean @default(true)
+  // Czy pracownik wykonuje usługi (jest „bookable" — pojawia się w kalendarzu
+  // rezerwacji, w portalu publicznym, ma specjalizacje EmployeeService).
+  // Niezależne od `role`: zaufana recepcjonistka może mieć role=RECEPTION
+  // i bookable=true (panel recepcji + obsługa klientek). Admin domyślnie
+  // nie wykonuje usług — bookable=false.
+  bookable     Boolean @default(false)
   color        String? // kolor w kalendarzu
   bio          String? // opis dla publicznego portalu
   avatarUrl    String?
@@ -64,11 +70,20 @@ model Client {
   rodoConsentAt    DateTime?
   anonymizedAt     DateTime? // RODO — prawo do bycia zapomnianym
 
+  // Konkatenacja firstName + lastName + email znormalizowana
+  // (lowercase, bez polskich diakrytyków). Wypełniana przez warstwę
+  // aplikacyjną — patrz utils/searchKey.ts. SQLite LIKE ignoruje case
+  // tylko dla ASCII, więc dopiero wstępna normalizacja sprawia, że
+  // "wojcik" znajdzie "Wójcik", a "luk" znajdzie "Łukasz".
+  searchKey        String    @default("")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   appointments Appointment[]
   loyaltyCard  LoyaltyCard?
+
+  @@index([searchKey])
 }
 
 // =====================================================================

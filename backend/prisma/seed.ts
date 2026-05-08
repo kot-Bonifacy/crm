@@ -33,6 +33,7 @@ type SeedUser = {
   firstName: string;
   lastName: string;
   role: Role;
+  bookable?: boolean; // false dla admina/recepcji, true dla wykonujących usługi
   color?: string;
   bio?: string;
   schedule?: ScheduleEntry[];
@@ -195,6 +196,7 @@ const USERS: SeedUser[] = [
     firstName: 'Tomasz',
     lastName: 'Lewandowski',
     role: 'EMPLOYEE',
+    bookable: true,
     color: '#f59e0b',
     bio: 'Stylista z 10-letnim doświadczeniem.',
     schedule: [
@@ -213,6 +215,7 @@ const USERS: SeedUser[] = [
     firstName: 'Paulina',
     lastName: 'Kamińska',
     role: 'EMPLOYEE',
+    bookable: true,
     color: '#ef4444',
     bio: 'Specjalistka strzyżeń klasycznych i upięć ślubnych.',
     schedule: [
@@ -230,6 +233,7 @@ const USERS: SeedUser[] = [
     firstName: 'Katarzyna',
     lastName: 'Kowalczyk',
     role: 'EMPLOYEE',
+    bookable: true,
     color: '#ec4899',
     bio: 'Kosmetyczka, manicurzystka.',
     schedule: [
@@ -248,6 +252,7 @@ const USERS: SeedUser[] = [
     firstName: 'Magdalena',
     lastName: 'Zielińska',
     role: 'EMPLOYEE',
+    bookable: true,
     color: '#a855f7',
     bio: 'Specjalistka oczyszczania twarzy i pielęgnacji brwi.',
     schedule: [
@@ -318,6 +323,7 @@ async function main() {
         firstName: u.firstName,
         lastName: u.lastName,
         role: u.role,
+        bookable: u.bookable ?? false,
         active: true,
         color: u.color,
         bio: u.bio,

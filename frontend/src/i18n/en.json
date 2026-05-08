@@ -5,6 +5,7 @@
   "nav": {
     "dashboard": "Dashboard",
     "calendar": "Calendar",
+    "appointments": "Appointments",
     "clients": "Clients",
     "employees": "Employees",
     "services": "Services",
@@ -41,5 +42,401 @@
     "switchTo": "Change language",
     "pl": "Polski",
     "en": "English"
+  },
+  "common": {
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "loading": "Loading…",
+    "minutesShort": "min",
+    "filter": {
+      "status": "Status",
+      "activeOnly": "Active",
+      "inactiveOnly": "Inactive",
+      "all": "All"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "granted": "granted",
+      "notGranted": "not granted"
+    },
+    "actions": {
+      "edit": "Edit",
+      "delete": "Delete",
+      "deactivate": "Deactivate",
+      "activate": "Activate"
+    },
+    "prev": "Previous",
+    "next": "Next"
+  },
+  "services": {
+    "title": "Services",
+    "subtitle": "Catalog of services offered by the studio.",
+    "empty": "No services match the current filters.",
+    "actions": {
+      "add": "Add service"
+    },
+    "filter": {
+      "allCategories": "All categories",
+      "searchPlaceholder": "Search by name or description…"
+    },
+    "table": {
+      "name": "Name",
+      "category": "Category",
+      "duration": "Duration",
+      "price": "Price",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "form": {
+      "titleCreate": "New service",
+      "titleEdit": "Edit service",
+      "name": "Name",
+      "category": "Category",
+      "duration": "Duration (min)",
+      "price": "Price (PLN)",
+      "description": "Description"
+    }
+  },
+  "clients": {
+    "title": "Clients",
+    "subtitle": "Salon client base — no accounts, identified by phone.",
+    "empty": "No clients match the current criteria.",
+    "anonymized": "anonymized",
+    "marketingShort": "Marketing",
+    "actions": {
+      "add": "Add client"
+    },
+    "filter": {
+      "searchPlaceholder": "Search by name, phone, email…",
+      "includeAnonymized": "Include anonymized"
+    },
+    "table": {
+      "name": "Full name",
+      "phone": "Phone",
+      "email": "Email",
+      "consents": "Consents",
+      "appointments": "Visits"
+    },
+    "pagination": {
+      "summary": "{{from}}–{{to}} of {{total}}",
+      "prev": "Previous",
+      "next": "Next"
+    },
+    "form": {
+      "titleCreate": "New client",
+      "titleEdit": "Edit client",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "phone": "Phone",
+      "phoneHint": "Polish numbers can be entered without country code (e.g. 512 345 678).",
+      "email": "Email",
+      "notes": "Reception notes",
+      "notesPlaceholder": "Preferences, allergies, remarks (visible to staff).",
+      "rodoConsent": "GDPR consent collected",
+      "rodoConsentHint": "Check if the client accepted data processing (e.g. verbally or on paper).",
+      "marketingConsent": "Marketing consent",
+      "marketingConsentHint": "Check if the client agreed to promotional communication."
+    },
+    "detail": {
+      "back": "Back to list",
+      "tabs": {
+        "data": "Profile",
+        "history": "Visit history"
+      },
+      "historyPlaceholder": "Client has no visits yet.",
+      "rodoTitle": "GDPR",
+      "rodoSubtitle": "Data export (art. 20) and right to be forgotten (art. 17).",
+      "exportButton": "Export data (JSON)",
+      "anonymizeButton": "Anonymize",
+      "anonymizeConfirm": "Are you sure you want to anonymize this client? This action is irreversible.",
+      "anonymizeOk": "Client anonymized. Personal data removed, appointments preserved.",
+      "invalidId": "Invalid client ID.",
+      "notFound": "Client not found."
+    }
+  },
+  "schedules": {
+    "title": "Schedules",
+    "subtitle": "Weekly work hours and exceptions (vacation, sick leave, extra days).",
+    "employee": "Employee",
+    "weekly": {
+      "title": "Weekly schedule",
+      "day": "Day",
+      "blocks": "Work blocks",
+      "addBlock": "Add block",
+      "removeBlock": "Remove",
+      "dayOff": "Day off"
+    },
+    "weekday": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "exceptions": {
+      "title": "Exceptions",
+      "add": "Add exception",
+      "remove": "Remove",
+      "empty": "No schedule exceptions."
+    },
+    "exception": {
+      "formTitle": "New exception",
+      "type": "Type",
+      "date": "Date",
+      "hours": "Hours",
+      "startTime": "From",
+      "endTime": "To",
+      "reason": "Reason",
+      "reasonPlaceholder": "Short note (optional).",
+      "types": {
+        "VACATION": "Vacation",
+        "SICK_LEAVE": "Sick leave",
+        "TIME_OFF": "Time off",
+        "REPLACE": "Different hours",
+        "EXTRA_DAY": "Extra day"
+      }
+    }
+  },
+  "appointments": {
+    "title": "Appointments calendar",
+    "subtitle": "Internal salon schedule — day view shows employees as columns.",
+    "today": "Today",
+    "view": {
+      "day": "Day",
+      "week": "Week"
+    },
+    "allEmployees": "All employees",
+    "noEmployees": "No bookable employees. Mark someone as 'performs services' under Employees.",
+    "empty": "No appointments in this range.",
+    "actions": {
+      "add": "New appointment",
+      "complete": "Complete",
+      "noShow": "No-show",
+      "cancel": "Cancel appointment"
+    },
+    "field": {
+      "client": "Client",
+      "employee": "Employee",
+      "date": "Date",
+      "time": "Time",
+      "services": "Services",
+      "status": "Status",
+      "choose": "choose",
+      "noServices": "No active services in the catalog."
+    },
+    "summary": "Total: {{duration}} min · {{price}} PLN",
+    "modal": {
+      "titleCreate": "New appointment",
+      "titleEdit": "Edit appointment"
+    },
+    "client": {
+      "searchPlaceholder": "Search by name or phone…",
+      "noResults": "No matching clients.",
+      "addNew": "Add new client",
+      "newClientTitle": "New client",
+      "change": "change",
+      "requiredFirstNameAndPhone": "First name and phone are required."
+    },
+    "errors": {
+      "clientRequired": "Pick a client.",
+      "employeeRequired": "Pick an employee.",
+      "servicesRequired": "Pick at least one service.",
+      "timeRequired": "Provide date and time."
+    },
+    "warnings": {
+      "title": "Validation warnings",
+      "confirmTitle": "Warnings detected. Save anyway?",
+      "forceSave": "Ignore and save"
+    },
+    "status": {
+      "BOOKED": "booked",
+      "CONFIRMED": "confirmed",
+      "COMPLETED": "completed",
+      "CANCELLED": "cancelled",
+      "NO_SHOW": "no-show"
+    },
+    "cancel": {
+      "askReason": "Cancellation reason (optional):"
+    },
+    "complete": {
+      "confirm": "Mark this appointment as completed?"
+    },
+    "noShow": {
+      "confirm": "Mark client as no-show?"
+    },
+    "dnd": {
+      "crossResourceBlocked": "To change the employee, open the appointment using the edit button.",
+      "terminalBlocked": "Appointment is in a terminal state and cannot be moved."
+    }
+  },
+  "employees": {
+    "title": "Employees",
+    "subtitle": "Team accounts, roles and service specializations.",
+    "empty": "No employees match the current filters.",
+    "you": "you",
+    "bookableBadge": "Performs services",
+    "bookableBadgeHint": "Appears in the booking calendar and can have specializations assigned.",
+    "cannotDeactivateSelf": "You cannot deactivate your own account.",
+    "actions": {
+      "add": "Add employee"
+    },
+    "filter": {
+      "allRoles": "All roles",
+      "searchPlaceholder": "Search by name or email…"
+    },
+    "table": {
+      "name": "Full name",
+      "email": "Email",
+      "role": "Role",
+      "services": "Services",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "form": {
+      "titleCreate": "New employee",
+      "titleEdit": "Edit employee",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "email": "Email",
+      "password": "Initial password",
+      "passwordHint": "Minimum {{n}} characters. The employee should change it after first login.",
+      "role": "Role",
+      "color": "Calendar color",
+      "status": "Account status",
+      "bookable": "Performs services",
+      "bookableHint": "Enable if this person serves clients (appears in the booking calendar, can have specializations). A receptionist can also perform services — keep role=RECEPTION and turn this on.",
+      "bookableClearConfirm": "This employee has {{n}} specializations assigned. Disabling this will remove them. Continue?",
+      "bio": "Bio (public)",
+      "bioPlaceholder": "Short description shown to clients (optional).",
+      "services": "Specializations (services)",
+      "servicesSelected": "selected: {{n}}",
+      "noServices": "No active services in the catalog.",
+      "selfRoleLocked": "You cannot change your own role or status.",
+      "passwordReset": "Password reset",
+      "passwordResetPlaceholder": "New password",
+      "resetButton": "Set new password",
+      "resetOk": "Password updated. Active sessions for this employee were signed out.",
+      "errors": {
+        "colorFormat": "Color must be in #RRGGBB format.",
+        "passwordTooShort": "Password must be at least {{n}} characters."
+      }
+    }
+  },
+  "notes": {
+    "title": "Visit notes",
+    "empty": "No notes for this visit yet.",
+    "count": "{{count}} note(s)",
+    "add": "Add note",
+    "edited": "edited",
+    "placeholder": "What is worth remembering about this visit?",
+    "shareWithTeam": "Share with team",
+    "deleteConfirm": "Delete this note? This action cannot be undone.",
+    "visibility": {
+      "EMPLOYEE": "private",
+      "TEAM": "team"
+    },
+    "errors": {
+      "bodyRequired": "Note body cannot be empty."
+    }
+  },
+  "history": {
+    "searchPlaceholder": "Search note text…",
+    "empty": "Client has no visits in history yet.",
+    "noResults": "No visits with a note matching the search.",
+    "pageOf": "Page {{page}} of {{total}}"
+  },
+  "publicBooking": {
+    "header": "Online booking",
+    "subtitle": "Beauty Studio · book a visit in 4 steps",
+    "loginLink": "Sign in to the panel",
+    "publicLink": "Book a visit online",
+    "back": "Back",
+    "next": "Next",
+    "submitting": "Submitting…",
+    "loading": "Loading…",
+    "errorGeneric": "Something went wrong. Please try again.",
+    "steps": {
+      "services": "Services",
+      "employee": "Employee",
+      "slot": "Time",
+      "details": "Your details"
+    },
+    "services": {
+      "title": "Choose services",
+      "subtitle": "You can pick several — they will be performed by one employee in a single visit.",
+      "empty": "No services available.",
+      "selectedSummary": "Selected: {{n}} · {{duration}} min · {{price}} PLN"
+    },
+    "employee": {
+      "title": "Choose employee",
+      "subtitle": "We'll only show people who perform the selected services.",
+      "any": "Any available",
+      "anyHint": "We'll automatically assign someone to the slot you pick.",
+      "empty": "No employees can perform all selected services."
+    },
+    "slot": {
+      "title": "Choose a time",
+      "subtitle": "Available slots on the selected day.",
+      "datePicker": "Visit date",
+      "noSlots": "No available slots that day. Try another date.",
+      "withEmployee": "with {{name}}"
+    },
+    "details": {
+      "title": "Your details",
+      "subtitle": "Fill in and confirm your booking.",
+      "summary": "You're booking",
+      "firstName": "First name",
+      "lastName": "Last name (optional)",
+      "phone": "Phone",
+      "phoneHint": "Polish numbers can be entered without country code.",
+      "email": "Email (optional)",
+      "rodoConsent": "I accept the terms and the privacy policy",
+      "rodoConsentRequired": "Required — without this we cannot process your data.",
+      "smsConsent": "I consent to SMS communication for booking purposes",
+      "smsConsentRequired": "Required — without this we cannot send a confirmation.",
+      "marketingConsent": "I consent to marketing communication (optional)",
+      "submit": "Confirm booking",
+      "errors": {
+        "firstNameRequired": "First name is required.",
+        "phoneRequired": "Phone is required.",
+        "rodoRequired": "Consent to data processing is required.",
+        "smsRequired": "Consent to SMS communication is required."
+      }
+    },
+    "success": {
+      "title": "Booking confirmed",
+      "subtitle": "You'll receive an SMS confirmation and a reminder.",
+      "when": "When",
+      "who": "Employee",
+      "what": "Services",
+      "total": "Total",
+      "linkTitle": "Your link to change or cancel",
+      "linkHint": "Keep it handy — you can reschedule or cancel without calling us.",
+      "linkCancel": "Cancel visit",
+      "linkReschedule": "Reschedule visit",
+      "newBooking": "New booking"
+    },
+    "cancel": {
+      "title": "Cancel visit",
+      "subtitle": "Once cancelled, this link will stop working.",
+      "confirm": "Yes, cancel the visit",
+      "back": "Go back",
+      "successTitle": "Visit cancelled",
+      "successSubtitle": "Thanks for letting us know. Book another time whenever you'd like.",
+      "alreadyTitle": "Link inactive",
+      "alreadySubtitle": "This booking has already been cancelled or the link has expired."
+    },
+    "reschedule": {
+      "title": "Reschedule visit",
+      "subtitle": "Pick a new time with the same employee.",
+      "currentLabel": "Current slot",
+      "submit": "Move to this time",
+      "successTitle": "Time updated",
+      "successSubtitle": "Your visit has been rescheduled."
+    }
   }
 }

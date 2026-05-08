@@ -160,7 +160,15 @@ export async function getMe(userId: number): Promise<AuthUser> {
 }
 
 function toAuthUser(
-  user: { id: number; email: string; firstName: string; lastName: string; active: boolean; color: string | null },
+  user: {
+    id: number;
+    email: string;
+    firstName: string;
+    lastName: string;
+    active: boolean;
+    bookable: boolean;
+    color: string | null;
+  },
   role: Role,
 ): AuthUser {
   return {
@@ -170,6 +178,7 @@ function toAuthUser(
     lastName: user.lastName,
     role,
     active: user.active,
+    bookable: user.bookable,
     color: user.color,
   };
 }
