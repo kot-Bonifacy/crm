@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import type { ReactNode } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type {
   PublicAvailabilityResponse,
@@ -576,6 +578,8 @@ function StepDetails({
           rodoConsent: true,
           smsConsent: true,
           marketingConsent,
+          // Faza 10 — preferowany język komunikacji wg bieżącego UI portalu.
+          locale: i18n.language === 'en' ? 'EN' : 'PL',
         },
       });
       onSuccess(res);
@@ -664,7 +668,21 @@ function StepDetails({
         <Consent
           checked={rodoConsent}
           onChange={setRodoConsent}
-          label={t('publicBooking.details.rodoConsent')}
+          label={
+            <Trans
+              i18nKey="publicBooking.details.rodoConsent"
+              components={{
+                privacy: (
+                  <Link
+                    to="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-brand-700 underline hover:text-brand-800"
+                  />
+                ),
+              }}
+            />
+          }
           hint={t('publicBooking.details.rodoConsentRequired')}
           error={errors.rodoConsent}
         />
@@ -743,7 +761,7 @@ function Consent({
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
-  label: string;
+  label: ReactNode;
   hint?: string;
   error?: string;
 }) {

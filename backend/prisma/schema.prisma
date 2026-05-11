@@ -77,6 +77,11 @@ model Client {
   // "wojcik" znajdzie "Wójcik", a "luk" znajdzie "Łukasz".
   searchKey        String    @default("")
 
+  // Język komunikacji (Faza 10): "PL" | "EN". Ustawiany przy rezerwacji
+  // publicznej z bieżącego języka UI portalu. Wybrany szablon SMS/email
+  // (templates.ts) zależy od tej wartości.
+  locale           String    @default("PL")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -287,19 +292,32 @@ model Notification {
   appointmentId Int?
   // channel ∈ "SMS" | "EMAIL" | "IN_APP"
   channel       String
-  // type ∈ "BOOKING_CONFIRMATION" | "REMINDER_24H" | "CANCELLATION" | "RESCHEDULED" | "STAFF_NEW_BOOKING"
+  // type ∈ "BOOKING_CONFIRMATION" | "REMINDER_24H" | "CANCELLATION" | "RESCHEDULED"
+  //       | "STAFF_NEW_BOOKING" | "STAFF_CANCELLATION" | "STAFF_RESCHEDULED"
   type          String
   // status ∈ "PENDING" | "SENT" | "FAILED"
   status        String    @default("PENDING")
-  payload       String // JSON z treścią / odbiorcą
+  payload       String // JSON z treścią / odbiorcą / kontekstem szablonu
   sentAt        DateTime?
   errorMessage  String?
+
+  // Retry/backoff dla SMS/email (in-app jest "wysłany" od razu).
+  // attempts inkrementowany po każdej nieudanej próbie. nextAttemptAt
+  // pozwala kolejce odłożyć ponowną próbę (eksponencjalne opóźnienie).
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime?
+
+  // Tylko dla IN_APP: stan przeczytania przez użytkownika.
+  read          Boolean   @default(false)
+  readAt        DateTime?
+
   createdAt     DateTime  @default(now())
 
   user        User?        @relation(fields: [userId], references: [id])
   appointment Appointment? @relation(fields: [appointmentId], references: [id])
 
   @@index([status, createdAt])
+  @@index([userId, read, createdAt])
 }
 
 // =====================================================================

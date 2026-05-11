@@ -51,11 +51,21 @@ export const NotificationTypeSchema = z.enum([
   'CANCELLATION',
   'RESCHEDULED',
   'STAFF_NEW_BOOKING',
+  'STAFF_CANCELLATION',
+  'STAFF_RESCHEDULED',
 ]);
 export type NotificationType = z.infer<typeof NotificationTypeSchema>;
 
 export const NotificationStatusSchema = z.enum(['PENDING', 'SENT', 'FAILED']);
 export type NotificationStatus = z.infer<typeof NotificationStatusSchema>;
+
+/**
+ * Język komunikacji klienta (Faza 10). Klient wybiera język UI portalu
+ * publicznego — zapisujemy to w `Client.locale`. Szablon SMS/email
+ * dobierany wg tej wartości.
+ */
+export const LocaleSchema = z.enum(['PL', 'EN']);
+export type Locale = z.infer<typeof LocaleSchema>;
 
 // ---------------------------------------------------------------------
 // Wspólne typy odpowiedzi
@@ -328,6 +338,13 @@ export const ClientCreateSchema = z.object({
   notes: z.string().trim().max(2000).nullable().optional(),
   marketingConsent: z.boolean().optional().default(false),
   rodoConsent: z.boolean().optional().default(false),
+  /**
+   * Faza 12: język komunikacji ustawiony przez staff. Default PL.
+   * Public booking ustawia to z języka UI portalu (Faza 10), staff ręcznie
+   * w formularzu klienta. Wartość czytana przy renderowaniu szablonów
+   * SMS/email (notifications/templates.ts).
+   */
+  locale: LocaleSchema.optional(),
 });
 export type ClientCreateRequest = z.infer<typeof ClientCreateSchema>;
 
@@ -340,6 +357,7 @@ export const ClientUpdateSchema = z
     notes: z.string().trim().max(2000).nullable().optional(),
     marketingConsent: z.boolean().optional(),
     rodoConsent: z.boolean().optional(),
+    locale: LocaleSchema.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Brak pól do zaktualizowania.' });
 export type ClientUpdateRequest = z.infer<typeof ClientUpdateSchema>;
@@ -360,6 +378,7 @@ export type ClientListItem = {
   email: string | null;
   marketingConsent: boolean;
   rodoConsent: boolean;
+  locale: Locale;
   anonymizedAt: string | null;
   appointmentsCount: number;
   createdAt: string;
@@ -376,6 +395,7 @@ export type ClientDetail = {
   marketingConsent: boolean;
   rodoConsent: boolean;
   rodoConsentAt: string | null;
+  locale: Locale;
   anonymizedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -915,6 +935,12 @@ export const PublicBookingClientSchema = z.object({
     .boolean()
     .refine((v) => v === true, 'Wymagana jest zgoda na komunikację SMS.'),
   marketingConsent: z.boolean().optional().default(false),
+  /**
+   * Faza 10 — język komunikacji. Frontend wysyła bieżący język UI portalu
+   * (i18next.language). Backend zapisuje do `Client.locale`. Brak pola
+   * → fallback "PL" przy upserte.
+   */
+  locale: LocaleSchema.optional(),
 });
 export type PublicBookingClient = z.infer<typeof PublicBookingClientSchema>;
 
@@ -975,3 +1001,338 @@ export const PublicBookingRescheduleSchema = z.object({
   startAt: isoDateTimeSchema,
 });
 export type PublicBookingRescheduleRequest = z.infer<typeof PublicBookingRescheduleSchema>;
+
+// ---------------------------------------------------------------------
+// Faza 10 — Powiadomienia (SMS + email + in-app)
+// ---------------------------------------------------------------------
+
+/**
+ * Pojedyncza notyfikacja w panelu (in-app). Pełen obiekt — zarówno
+ * dla list kanału IN_APP, jak i (w przyszłości) dla podglądu kolejki SMS/email.
+ *
+ * `payload` to JSON ze szczegółami szablonu (kompletny tekst, dane wizyty
+ * w momencie generowania), zwracany jako string — frontend nie musi go
+ * parsować, bo dla in-app `title`/`body` są pre-renderowane przez backend.
+ */
+export type NotificationItem = {
+  id: number;
+  channel: NotificationChannel;
+  type: NotificationType;
+  status: NotificationStatus;
+  title: string;
+  body: string;
+  read: boolean;
+  readAt: string | null;
+  appointmentId: number | null;
+  createdAt: string;
+  sentAt: string | null;
+};
+
+export type NotificationListResponse = {
+  items: NotificationItem[];
+  unreadCount: number;
+};
+
+export const NotificationListQuerySchema = z.object({
+  unreadOnly: z.enum(['true', 'false']).optional().default('false'),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type NotificationListQuery = z.infer<typeof NotificationListQuerySchema>;
+
+/**
+ * Status providerów powiadomień (ADMIN-only). Endpoint
+ * `GET /api/notifications/providers` zwraca aktualną konfigurację
+ * (provider, czy aktywny) oraz informację o cenniku — żeby kupujący
+ * od razu rozumiał, że SMS to koszt aktywowany dopiero po doładowaniu
+ * konta SMSAPI lub podpięciu własnej karty SIM.
+ */
+export type NotificationProvidersStatus = {
+  sms: {
+    provider: 'mock' | 'smsapi' | 'gsm';
+    active: boolean; // mock = false, smsapi/gsm z poprawnym configiem = true
+    pricingNotePl: string;
+    pricingNoteEn: string;
+    activationNotePl: string;
+    activationNoteEn: string;
+  };
+  email: {
+    provider: 'mock' | 'smtp';
+    active: boolean; // smtp z poprawnym configiem = true, mock = false
+    fromAddress: string | null;
+  };
+};
+
+// ---------------------------------------------------------------------
+// Faza 13 — Raporty i statystyki (admin)
+// ---------------------------------------------------------------------
+
+/**
+ * Wspólny zakres dat dla raportów. Oba pola wymagane — UI dostarcza
+ * presety (ten miesiąc, ostatnie 7/30 dni, kwartał, custom). Backend
+ * interpretuje [from 00:00, to 23:59:59.999] w strefie procesu
+ * (Europe/Warsaw), dokładnie tak jak `AppointmentListQuerySchema`.
+ *
+ * Decyzja Fazy 13: do raportów liczymy WYŁĄCZNIE wizyty COMPLETED,
+ * żeby przychód był spójny z przyszłą Fazą 14 (prowizje). NO_SHOW
+ * jest brany do osobnego KPI no-show%. CANCELLED i statusy aktywne
+ * (BOOKED/CONFIRMED) są pomijane.
+ */
+export const ReportsRangeQuerySchema = z.object({
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.'),
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.'),
+});
+export type ReportsRangeQuery = z.infer<typeof ReportsRangeQuerySchema>;
+
+/**
+ * GET /api/reports/revenue?from&to — przychód w przedziale.
+ *
+ * `byDay` zwraca listę {date, revenue, appointmentsCount} dla każdego dnia
+ * z przedziału (włącznie z dniami zerowymi — łatwiejsze rysowanie wykresu).
+ * `noShowRate` to NO_SHOW / (NO_SHOW + COMPLETED) w procentach (0..100,
+ * 2 miejsca po przecinku jako string). Gdy mianownik = 0, wartość `null`.
+ */
+export type ReportRevenueByDay = {
+  date: string; // YYYY-MM-DD
+  revenue: string; // Decimal jako string "1234.50"
+  appointmentsCount: number;
+};
+
+export type ReportRevenueResponse = {
+  from: string;
+  to: string;
+  totalRevenue: string;
+  appointmentsCount: number; // tylko COMPLETED
+  averageAppointmentValue: string; // totalRevenue / appointmentsCount, "0.00" gdy 0
+  noShowCount: number;
+  noShowRate: string | null; // np. "12.50" lub null gdy brak danych
+  byDay: ReportRevenueByDay[];
+};
+
+/**
+ * GET /api/reports/top-services?from&to&limit=3 — ranking usług po
+ * przychodzie (suma `AppointmentService.price` dla wizyt COMPLETED).
+ */
+export const TopServicesQuerySchema = ReportsRangeQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(50).default(3),
+});
+export type TopServicesQuery = z.infer<typeof TopServicesQuerySchema>;
+
+export type ReportTopServiceItem = {
+  serviceId: number;
+  name: string;
+  category: string | null;
+  count: number; // ile pozycji (AppointmentService) w przedziale
+  revenue: string; // suma price
+};
+
+export type ReportTopServicesResponse = {
+  from: string;
+  to: string;
+  items: ReportTopServiceItem[];
+};
+
+/**
+ * GET /api/reports/employees-performance?from&to — per pracownik:
+ * liczba wykonanych wizyt, łączny przychód (suma `Appointment.totalPrice`),
+ * liczba i % no-show. Bookable=false bez wizyt nie pokazujemy.
+ */
+export type ReportEmployeePerformanceItem = {
+  userId: number;
+  firstName: string;
+  lastName: string;
+  color: string | null;
+  appointmentsCount: number; // tylko COMPLETED
+  revenue: string;
+  averageAppointmentValue: string;
+  noShowCount: number;
+  noShowRate: string | null; // procent jako string "12.50" lub null
+};
+
+export type ReportEmployeesPerformanceResponse = {
+  from: string;
+  to: string;
+  items: ReportEmployeePerformanceItem[];
+};
+
+/**
+ * GET /api/reports/export?from&to&type=appointments — eksport CSV.
+ * Format: jeden wiersz nagłówka + lista wizyt z przedziału.
+ *
+ * Decyzja Fazy 13: `type=appointments` (jedyny wspierany w MVP) eksportuje
+ * WSZYSTKIE wizyty z przedziału (COMPLETED, NO_SHOW, CANCELLED) z kolumną
+ * `status`, żeby księgowa filtrowała sobie sama w Excelu. Wartości w PLN
+ * z kropką dziesiętną, daty ISO w lokalnym `YYYY-MM-DD HH:MM`.
+ */
+export const ReportsExportQuerySchema = ReportsRangeQuerySchema.extend({
+  type: z.enum(['appointments']).optional().default('appointments'),
+});
+export type ReportsExportQuery = z.infer<typeof ReportsExportQuerySchema>;
+
+// ---------------------------------------------------------------------
+// Faza 14 — Prowizje (commissions)
+// ---------------------------------------------------------------------
+
+/**
+ * Reguła prowizji per (userId, serviceId|null) z oknem czasowym.
+ *
+ * Decyzje Fazy 14 (CLAUDE.md sekcja 12 F14 + pytania uzupełniające 2026-05-11):
+ *   - `serviceId=null` → stawka BAZOWA (fallback dla każdej usługi pracownika
+ *     dla której nie ma reguły per-usługa).
+ *   - `percent` ∈ [0..100], maksymalnie 2 miejsca po przecinku. Trzymane
+ *     jako string ("30.00") spójnie z polem `price` w `Service`.
+ *   - `validFrom` to data początku obowiązywania włącznie (lokalnie, salonowy
+ *     dzień). `validTo` (opcjonalne) to data końca obowiązywania włącznie.
+ *     Backend zapisuje validFrom=00:00 lokalne dnia X, validTo=23:59:59.999
+ *     lokalne dnia Y — porównania z `Appointment.startAt` przez `>=`/`<=`.
+ *   - Overlap dla pary (userId, serviceId) blokowany przy POST/PATCH (409).
+ *   - Wybór reguły dla pozycji wizyty: najpierw per-usługa, fallback bazowa.
+ *   - Brak reguły → pozycja commission=0 + warning (decyzja użytkownika).
+ */
+
+const percentInputSchema = z
+  .union([z.string(), z.number()])
+  .transform((v) => (typeof v === 'number' ? v.toFixed(2) : v.trim()))
+  .pipe(
+    z
+      .string()
+      .regex(/^\d{1,3}(\.\d{1,2})?$/, 'Procent musi być liczbą (np. 30.00).')
+      .refine((v) => Number(v) >= 0, 'Procent nie może być ujemny.')
+      .refine((v) => Number(v) <= 100, 'Procent nie może przekraczać 100.'),
+  );
+
+export const CommissionRuleCreateSchema = z
+  .object({
+    userId: z.number().int().positive(),
+    serviceId: z.number().int().positive().nullable().optional(),
+    percent: percentInputSchema,
+    validFrom: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.'),
+    validTo: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.')
+      .nullable()
+      .optional(),
+  })
+  .refine((v) => !v.validTo || v.validTo >= v.validFrom, {
+    message: 'Data końcowa musi być >= początkowej.',
+    path: ['validTo'],
+  });
+export type CommissionRuleCreateRequest = z.infer<typeof CommissionRuleCreateSchema>;
+
+/**
+ * PATCH — pozwalamy edytować `percent`, `validFrom`, `validTo`. `userId`
+ * i `serviceId` są kluczem reguły; ich zmiana = skasuj i utwórz nową.
+ * Walidacja overlapu działa też w trybie PATCH (z wykluczeniem id-edytowanego).
+ */
+export const CommissionRuleUpdateSchema = z
+  .object({
+    percent: percentInputSchema.optional(),
+    validFrom: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.')
+      .optional(),
+    validTo: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data musi być w formacie YYYY-MM-DD.')
+      .nullable()
+      .optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'Brak pól do zaktualizowania.' });
+export type CommissionRuleUpdateRequest = z.infer<typeof CommissionRuleUpdateSchema>;
+
+export const CommissionRuleListQuerySchema = z.object({
+  userId: z.coerce.number().int().positive().optional(),
+  serviceId: z.coerce.number().int().positive().optional(),
+  /** `active=true` — tylko obecnie obowiązujące (validFrom<=today<=validTo|∞). */
+  active: z.enum(['true', 'false', 'all']).optional().default('all'),
+});
+export type CommissionRuleListQuery = z.infer<typeof CommissionRuleListQuerySchema>;
+
+export type CommissionRuleItem = {
+  id: number;
+  userId: number;
+  user: { id: number; firstName: string; lastName: string };
+  serviceId: number | null;
+  service: { id: number; name: string; category: string | null } | null;
+  percent: string; // "30.00"
+  validFrom: string; // "YYYY-MM-DD" w strefie lokalnej
+  validTo: string | null;
+};
+
+/**
+ * GET /api/commissions/calculate?userId&month=YYYY-MM
+ *   - `userId` wymagane (admin: dowolny; non-admin: tylko własne — backend
+ *     zwróci 403 jeśli inne).
+ *   - `month` w formacie "YYYY-MM" (przykład: "2026-03").
+ *   - Backend interpretuje przedział jako [pierwszy dzień 00:00 lokalnie,
+ *     pierwszy dzień następnego miesiąca 00:00 lokalnie) — wizyty z
+ *     `startAt` w tym przedziale, status COMPLETED.
+ */
+export const CommissionCalculateQuerySchema = z.object({
+  userId: z.coerce.number().int().positive(),
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Miesiąc musi być w formacie YYYY-MM.'),
+});
+export type CommissionCalculateQuery = z.infer<typeof CommissionCalculateQuerySchema>;
+
+/**
+ * Linia prowizyjna = jedna pozycja AppointmentService z wyliczoną prowizją.
+ * `ruleId=null` oznacza, że nie znaleziono reguły (per-usługa ani bazowej)
+ * obowiązującej w dniu wizyty — UI pokazuje ostrzeżenie i commission=0.00.
+ */
+export type CommissionLine = {
+  appointmentServiceId: number;
+  serviceId: number;
+  serviceName: string;
+  price: string; // snapshot z AppointmentService
+  percent: string | null; // "30.00" lub null gdy brak reguły
+  commission: string; // "36.00" lub "0.00"
+  ruleId: number | null;
+  ruleScope: 'PER_SERVICE' | 'BASE' | null;
+};
+
+export type CommissionAppointmentEntry = {
+  appointmentId: number;
+  startAt: string; // ISO
+  endAt: string;
+  totalPrice: string; // suma price wizyty (informacyjnie)
+  totalCommission: string; // suma commission linii w obrębie wizyty
+  client: { id: number; firstName: string; lastName: string | null };
+  lines: CommissionLine[];
+};
+
+export type CommissionWarning = {
+  appointmentId: number;
+  appointmentServiceId: number;
+  serviceId: number;
+  serviceName: string;
+  code: 'NO_RULE';
+  message: string;
+};
+
+export type CommissionCalculationResponse = {
+  user: { id: number; firstName: string; lastName: string; color: string | null };
+  month: string; // "YYYY-MM"
+  from: string; // ISO pierwszego dnia 00:00 lokalnie
+  to: string; // ISO pierwszego dnia kolejnego miesiąca 00:00 lokalnie (exclusive)
+  /** Czy miesiąc jeszcze trwa (UI pokazuje banner "rozliczenie wstępne"). */
+  inProgress: boolean;
+  generatedAt: string; // ISO
+  summary: {
+    appointmentsCount: number; // tylko COMPLETED w przedziale
+    totalRevenue: string;
+    totalCommission: string;
+  };
+  items: CommissionAppointmentEntry[];
+  warnings: CommissionWarning[];
+};
+
+/** GET /api/commissions/export — CSV z liniami prowizyjnymi za miesiąc. */
+export const CommissionExportQuerySchema = CommissionCalculateQuerySchema;
+export type CommissionExportQuery = z.infer<typeof CommissionExportQuerySchema>;

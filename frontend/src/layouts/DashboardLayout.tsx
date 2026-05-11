@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Role } from '@crm/shared';
 import { useAuth } from '../features/auth/AuthContext';
 import { LangSwitcher } from '../components/LangSwitcher';
+import { NotificationBell } from '../features/notifications/NotificationBell';
 
 type NavItem = {
   to: string;
@@ -19,7 +20,20 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/employees', labelKey: 'nav.employees', enabled: true, roles: ['ADMIN'] },
   { to: '/services', labelKey: 'nav.services', enabled: true, roles: ['ADMIN'] },
   { to: '/schedules', labelKey: 'nav.schedules', enabled: true },
-  { to: '/reports', labelKey: 'nav.reports', enabled: false },
+  { to: '/settings/notifications', labelKey: 'nav.settingsNotifications', enabled: true, roles: ['ADMIN'] },
+  { to: '/reports', labelKey: 'nav.reports', enabled: true, roles: ['ADMIN'] },
+  {
+    to: '/commissions/rules',
+    labelKey: 'nav.commissionsRules',
+    enabled: true,
+    roles: ['ADMIN'],
+  },
+  {
+    to: '/commissions/payouts',
+    labelKey: 'nav.commissionsPayouts',
+    enabled: true,
+    roles: ['ADMIN', 'EMPLOYEE'],
+  },
 ];
 
 export function DashboardLayout(): ReactNode {
@@ -102,6 +116,7 @@ export function DashboardLayout(): ReactNode {
           <div className="text-sm text-zinc-500">{t('app.title')}</div>
 
           <div className="flex items-center gap-4">
+            <NotificationBell />
             <LangSwitcher />
 
             <div className="flex items-center gap-3">

@@ -13,7 +13,10 @@ import { schedulesRouter } from './modules/schedules/routes.js';
 import { scheduleExceptionsRouter } from './modules/scheduleExceptions/routes.js';
 import { appointmentsRouter } from './modules/appointments/routes.js';
 import { notesRouter } from './modules/notes/routes.js';
+import { notificationsRouter } from './modules/notifications/routes.js';
 import { publicRouter } from './modules/public/routes.js';
+import { reportsRouter } from './modules/reports/routes.js';
+import { commissionsRouter } from './modules/commissions/routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -52,7 +55,10 @@ export function createApp(): Express {
   app.use('/api/schedule-exceptions', scheduleExceptionsRouter);
   app.use('/api/appointments', appointmentsRouter);
   app.use('/api/notes', notesRouter);
+  app.use('/api/notifications', notificationsRouter);
   app.use('/api/public', publicRouter);
+  app.use('/api/reports', reportsRouter);
+  app.use('/api/commissions', commissionsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

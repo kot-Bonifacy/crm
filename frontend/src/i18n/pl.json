@@ -10,7 +10,10 @@
     "employees": "Pracownicy",
     "services": "Usługi",
     "schedules": "Grafiki",
+    "settingsNotifications": "Powiadomienia",
     "reports": "Raporty",
+    "commissionsRules": "Prowizje — reguły",
+    "commissionsPayouts": "Prowizje — rozliczenie",
     "comingSoon": "Wkrótce"
   },
   "auth": {
@@ -48,6 +51,7 @@
     "saving": "Zapisywanie…",
     "cancel": "Anuluj",
     "loading": "Wczytywanie…",
+    "errorGeneric": "Coś poszło nie tak. Spróbuj ponownie.",
     "minutesShort": "min",
     "filter": {
       "status": "Status",
@@ -105,6 +109,8 @@
     "empty": "Brak klientów dla wybranych kryteriów.",
     "anonymized": "zanonimizowany",
     "marketingShort": "Marketing",
+    "localeBadge": "EN",
+    "localeBadgeTitle": "Klient anglojęzyczny — powiadomienia po angielsku",
     "actions": {
       "add": "Dodaj klienta"
     },
@@ -137,7 +143,11 @@
       "rodoConsent": "Zgoda RODO zebrana",
       "rodoConsentHint": "Zaznacz jeśli klient zaakceptował przetwarzanie danych (np. ustnie lub na papierze).",
       "marketingConsent": "Zgoda marketingowa",
-      "marketingConsentHint": "Zaznacz jeśli klient zgodził się na komunikację promocyjną."
+      "marketingConsentHint": "Zaznacz jeśli klient zgodził się na komunikację promocyjną.",
+      "locale": "Język komunikacji",
+      "localeHint": "SMS-y i e-maile (potwierdzenia, przypomnienia) wysyłamy w wybranym języku.",
+      "localeOptionPl": "Polski",
+      "localeOptionEn": "English"
     },
     "detail": {
       "back": "Wróć do listy",
@@ -394,7 +404,7 @@
       "phone": "Telefon",
       "phoneHint": "Numer polski można podać bez prefiksu.",
       "email": "E-mail (opcjonalnie)",
-      "rodoConsent": "Akceptuję regulamin i politykę prywatności",
+      "rodoConsent": "Zapoznałem(am) się z <privacy>polityką prywatności</privacy> i wyrażam zgodę na przetwarzanie moich danych osobowych.",
       "rodoConsentRequired": "Wymagana — bez tego nie możemy przetwarzać danych.",
       "smsConsent": "Wyrażam zgodę na komunikację SMS w celu obsługi rezerwacji",
       "smsConsentRequired": "Wymagana — bez tego nie wyślemy potwierdzenia.",
@@ -437,6 +447,171 @@
       "submit": "Przełóż na ten termin",
       "successTitle": "Termin zaktualizowany",
       "successSubtitle": "Twoja wizyta została przeniesiona."
+    },
+    "footer": {
+      "privacy": "Polityka prywatności"
+    }
+  },
+  "privacy": {
+    "title": "Polityka prywatności",
+    "backToBooking": "Wróć do rezerwacji"
+  },
+  "cookies": {
+    "title": "Informacja o cookies",
+    "body": "Strona używa wyłącznie niezbędnych plików cookies (sesja logowania pracowników i wybór języka). Nie korzystamy z cookies marketingowych ani analitycznych.",
+    "learnMore": "Zobacz politykę prywatności",
+    "accept": "Rozumiem"
+  },
+  "notifications": {
+    "title": "Powiadomienia",
+    "toggle": "Pokaż powiadomienia",
+    "empty": "Brak powiadomień.",
+    "markAllRead": "Oznacz wszystkie"
+  },
+  "reports": {
+    "title": "Raporty",
+    "subtitle": "Przychód, top usługi i wyniki pracowników w wybranym przedziale.",
+    "exportCsv": "Eksportuj CSV",
+    "exporting": "Eksportowanie…",
+    "from": "Od",
+    "to": "Do",
+    "rangeInfo": "Zakres: {{from}} – {{to}}",
+    "empty": "Brak danych w tym przedziale.",
+    "presets": {
+      "thisMonth": "Ten miesiąc",
+      "last7Days": "Ostatnie 7 dni",
+      "last30Days": "Ostatnie 30 dni",
+      "thisQuarter": "Ten kwartał",
+      "custom": "Własny"
+    },
+    "kpi": {
+      "revenue": "Przychód",
+      "revenueHint": "Suma cen wizyt zakończonych (COMPLETED).",
+      "appointments": "Zakończone wizyty",
+      "appointmentsHint": "Liczba wizyt ze statusem COMPLETED.",
+      "avgValue": "Średnia wartość wizyty",
+      "avgValueHint": "Przychód / liczba zakończonych wizyt.",
+      "noShow": "% no-show",
+      "noShowHint": "{{count}} wizyt z NO_SHOW w przedziale."
+    },
+    "charts": {
+      "revenueByDay": "Przychód po dniach",
+      "topServices": "Top usługi (po przychodzie)",
+      "employeesPerformance": "Wyniki pracowników"
+    },
+    "table": {
+      "employee": "Pracownik",
+      "appointments": "Wizyty",
+      "revenue": "Przychód",
+      "avgValue": "Śr. wartość",
+      "noShow": "No-show"
+    }
+  },
+  "commissions": {
+    "rules": {
+      "title": "Reguły prowizyjne",
+      "subtitle": "Stawki % per pracownik (bazowa) i opcjonalnie per usługa, z oknem czasowym.",
+      "empty": "Brak reguł dla wybranych filtrów.",
+      "baseLabel": "Stawka bazowa",
+      "openEnded": "bez końca",
+      "deleteConfirm": "Usunąć regułę prowizyjną ({{employee}} — {{scope}})? Operacja jest nieodwracalna.",
+      "actions": {
+        "add": "Dodaj regułę"
+      },
+      "filter": {
+        "employee": "Pracownik",
+        "allEmployees": "Wszyscy",
+        "service": "Usługa",
+        "allServices": "Wszystkie usługi",
+        "active": "Status",
+        "activeOpt": {
+          "all": "Wszystkie",
+          "true": "Aktywne",
+          "false": "Nieaktywne"
+        }
+      },
+      "table": {
+        "employee": "Pracownik",
+        "scope": "Zakres",
+        "percent": "Stawka",
+        "validFrom": "Od",
+        "validTo": "Do",
+        "actions": "Akcje"
+      },
+      "form": {
+        "titleCreate": "Nowa reguła prowizyjna",
+        "titleEdit": "Edycja reguły prowizyjnej",
+        "employee": "Pracownik",
+        "employeePlaceholder": "wybierz pracownika",
+        "service": "Usługa",
+        "baseRule": "— stawka bazowa (wszystkie usługi) —",
+        "serviceHint": "Wybierz konkretną usługę dla nadpisania stawki bazowej. Pomiń, żeby ustawić stawkę bazową dla każdej usługi tego pracownika.",
+        "percent": "Stawka prowizji",
+        "validFrom": "Obowiązuje od",
+        "validTo": "Obowiązuje do",
+        "validToHint": "Pozostaw puste, jeśli reguła obowiązuje bezterminowo."
+      }
+    },
+    "payouts": {
+      "title": "Rozliczenie prowizji",
+      "subtitle": "Wyliczenie prowizji za miesiąc na podstawie wizyt zakończonych (COMPLETED).",
+      "exportCsv": "Eksportuj CSV",
+      "exporting": "Eksportowanie…",
+      "employee": "Pracownik",
+      "selectEmployee": "wybierz pracownika",
+      "month": "Miesiąc",
+      "empty": "Brak wizyt zakończonych w tym miesiącu.",
+      "detailsTitle": "Wizyty i pozycje prowizyjne",
+      "inProgressBanner": "Miesiąc jeszcze trwa — kwoty mogą się jeszcze zmienić.",
+      "warnings": {
+        "title": "Brak reguły dla {{count}} pozycji — prowizja policzona jako 0,00 zł."
+      },
+      "kpi": {
+        "appointments": "Zakończone wizyty",
+        "revenue": "Przychód",
+        "commission": "Prowizja do wypłaty"
+      },
+      "table": {
+        "date": "Data",
+        "client": "Klient",
+        "service": "Usługa",
+        "price": "Cena",
+        "percent": "Stawka",
+        "commission": "Prowizja",
+        "ruleScope": "Reguła"
+      },
+      "scope": {
+        "perService": "per usługa",
+        "base": "bazowa",
+        "none": "brak"
+      }
+    }
+  },
+  "settings": {
+    "notifications": {
+      "title": "Powiadomienia — ustawienia systemu",
+      "subtitle": "Status integracji wysyłki SMS, email i kanału in-app.",
+      "statusActive": "Aktywne",
+      "statusMock": "Tryb podglądu (mock)",
+      "sms": {
+        "heading": "Wysyłka SMS",
+        "howToActivate": "Jak włączyć wysyłkę SMS:",
+        "step1": "Załóż konto na smsapi.pl (free tier: 25 wiadomości testowych).",
+        "step2": "Doładuj saldo (od 49 PLN brutto = ~290 SMS-ów po 0,17 PLN/SMS).",
+        "step3": "Wygeneruj OAuth token i zweryfikuj nazwę nadawcy w panelu SMSAPI.",
+        "step4": "Ustaw w pliku .env: SMS_PROVIDER=smsapi, SMSAPI_TOKEN=…, SMSAPI_FROM=… i zrestartuj backend.",
+        "alternative": "Alternatywnie: własna karta SIM przez bramkę GSM (SMSEagle/Playsms — koszt ~600–4000 PLN jednorazowo + abonament SIM, SMS-y w pakiecie operatora). Ustaw SMS_PROVIDER=gsm, GSM_GATEWAY_URL i GSM_GATEWAY_TOKEN."
+      },
+      "email": {
+        "heading": "Wysyłka email",
+        "active": "Email skonfigurowany — wiadomości są wysyłane przez SMTP.",
+        "inactive": "Email w trybie podglądu — wiadomości są zapisywane w logach, nic nie idzie do klienta. Skonfiguruj SMTP_HOST, SMTP_USER i SMTP_PASSWORD w .env.",
+        "from": "Adres nadawcy"
+      },
+      "inApp": {
+        "heading": "Powiadomienia w panelu",
+        "description": "Powiadomienia in-app działają od razu — nie wymagają zewnętrznych serwisów. Pojawiają się w dzwoneczku w prawym górnym rogu."
+      }
     }
   }
 }

@@ -29,6 +29,35 @@ const EnvSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+
+  // Faza 10 — Powiadomienia
+  SMS_PROVIDER: z.enum(['mock', 'smsapi', 'gsm']).default('mock'),
+  SMSAPI_TOKEN: z.string().optional().default(''),
+  SMSAPI_FROM: z.string().optional().default(''),
+  GSM_GATEWAY_URL: z.string().optional().default(''),
+  GSM_GATEWAY_TOKEN: z.string().optional().default(''),
+
+  EMAIL_PROVIDER: z.enum(['mock', 'smtp']).default('mock'),
+  SMTP_HOST: z.string().optional().default(''),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional().default(''),
+  SMTP_PASSWORD: z.string().optional().default(''),
+  EMAIL_FROM: z.string().default('Studio Piękności <noreply@tatanga.eu>'),
+
+  REMINDER_HOUR_OF_DAY: z.coerce.number().int().min(0).max(23).default(9),
+
+  /**
+   * Bazowy URL portalu publicznego — używany do generowania linków
+   * anuluj/przełóż w treści SMS/email. Domyślnie panel produkcyjny
+   * pod nginx-gateway. W dev: ustaw `http://localhost:5173/stronka`.
+   */
+  PUBLIC_BOOKING_BASE_URL: z.string().default('https://tatanga.eu/stronka'),
+
+  /** Branding — używany w szablonach i nagłówku email. */
+  SALON_NAME: z.string().default('Studio Piękności'),
+  SALON_NAME_EN: z.string().default('Beauty Studio'),
+  /** Opcjonalny telefon kontaktowy salonu — dopisywany w SMS-ach. */
+  SALON_PHONE: z.string().optional().default(''),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

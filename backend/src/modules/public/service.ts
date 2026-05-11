@@ -20,7 +20,13 @@ import {
   type PublicEmployeesQuery,
   type PublicServiceItem,
 } from '@crm/shared';
+import { logger } from '../../infra/logger.js';
 import { prisma } from '../../infra/prisma.js';
+import {
+  enqueueAppointmentCancelled,
+  enqueueAppointmentRescheduled,
+  enqueueBookingCreated,
+} from '../notifications/service.js';
 import { audit } from '../../utils/audit.js';
 import {
   BadRequestError,
@@ -349,6 +355,12 @@ async function upsertPublicClient(
       data.rodoConsent = true;
       data.rodoConsentAt = new Date();
     }
+    // Locale: aktualizujemy jeśli klient wybrał coś jawnie i jest to inne
+    // niż zapisane wcześniej. Brak `input.locale` → nie ruszamy (klient
+    // mógł kiedyś wybrać EN i nie chcemy go cichcem przełączać na PL).
+    if (input.locale && input.locale !== existing.locale) {
+      data.locale = input.locale;
+    }
     if (searchKeyDirty) {
       data.searchKey = buildClientSearchKey({
         firstName: data.firstName as string ?? existing.firstName,
@@ -373,6 +385,7 @@ async function upsertPublicClient(
       marketingConsent: input.marketingConsent ?? false,
       rodoConsent: true, // wymagane przez schemat
       rodoConsentAt: now,
+      locale: input.locale ?? 'PL',
       searchKey: buildClientSearchKey({
         firstName: input.firstName,
         lastName: input.lastName,
@@ -532,6 +545,10 @@ export async function createBooking(
     },
   });
 
+  enqueueBookingCreated({ appointmentId: result.id, source: 'PUBLIC' }).catch(
+    (err: unknown) => logger.error({ err }, 'enqueueBookingCreated failed'),
+  );
+
   return {
     appointmentId: result.id,
     cancelToken,
@@ -630,6 +647,10 @@ export async function cancelByToken(
     ip: ctx.ip,
     metadata: { startAt: apt.startAt.toISOString() },
   });
+
+  enqueueAppointmentCancelled({ appointmentId: apt.id, source: 'PUBLIC' }).catch(
+    (err: unknown) => logger.error({ err }, 'enqueueAppointmentCancelled failed'),
+  );
 
   return {
     id: updated.id,
@@ -742,6 +763,10 @@ export async function rescheduleByToken(
       to: newStartAt.toISOString(),
     },
   });
+
+  enqueueAppointmentRescheduled({ appointmentId: apt.id, source: 'PUBLIC' }).catch(
+    (err: unknown) => logger.error({ err }, 'enqueueAppointmentRescheduled failed'),
+  );
 
   return {
     appointmentId: updated.id,

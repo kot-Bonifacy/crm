@@ -69,6 +69,7 @@ function initialFormFromAppointment(a: AppointmentItem): FormState {
       email: null,
       marketingConsent: false,
       rodoConsent: false,
+      locale: 'PL',
       anonymizedAt: a.client.anonymizedAt,
       appointmentsCount: 0,
       createdAt: '',

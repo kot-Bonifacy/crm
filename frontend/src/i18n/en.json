@@ -10,7 +10,10 @@
     "employees": "Employees",
     "services": "Services",
     "schedules": "Schedules",
+    "settingsNotifications": "Notifications",
     "reports": "Reports",
+    "commissionsRules": "Commissions — rules",
+    "commissionsPayouts": "Commissions — payouts",
     "comingSoon": "Coming soon"
   },
   "auth": {
@@ -48,6 +51,7 @@
     "saving": "Saving…",
     "cancel": "Cancel",
     "loading": "Loading…",
+    "errorGeneric": "Something went wrong. Please try again.",
     "minutesShort": "min",
     "filter": {
       "status": "Status",
@@ -105,6 +109,8 @@
     "empty": "No clients match the current criteria.",
     "anonymized": "anonymized",
     "marketingShort": "Marketing",
+    "localeBadge": "EN",
+    "localeBadgeTitle": "English-speaking client — notifications sent in English",
     "actions": {
       "add": "Add client"
     },
@@ -137,7 +143,11 @@
       "rodoConsent": "GDPR consent collected",
       "rodoConsentHint": "Check if the client accepted data processing (e.g. verbally or on paper).",
       "marketingConsent": "Marketing consent",
-      "marketingConsentHint": "Check if the client agreed to promotional communication."
+      "marketingConsentHint": "Check if the client agreed to promotional communication.",
+      "locale": "Communication language",
+      "localeHint": "SMS and email messages (confirmations, reminders) will be sent in the selected language.",
+      "localeOptionPl": "Polski",
+      "localeOptionEn": "English"
     },
     "detail": {
       "back": "Back to list",
@@ -394,7 +404,7 @@
       "phone": "Phone",
       "phoneHint": "Polish numbers can be entered without country code.",
       "email": "Email (optional)",
-      "rodoConsent": "I accept the terms and the privacy policy",
+      "rodoConsent": "I have read the <privacy>privacy policy</privacy> and consent to processing of my personal data.",
       "rodoConsentRequired": "Required — without this we cannot process your data.",
       "smsConsent": "I consent to SMS communication for booking purposes",
       "smsConsentRequired": "Required — without this we cannot send a confirmation.",
@@ -437,6 +447,171 @@
       "submit": "Move to this time",
       "successTitle": "Time updated",
       "successSubtitle": "Your visit has been rescheduled."
+    },
+    "footer": {
+      "privacy": "Privacy policy"
+    }
+  },
+  "privacy": {
+    "title": "Privacy policy",
+    "backToBooking": "Back to booking"
+  },
+  "cookies": {
+    "title": "Cookie notice",
+    "body": "This site uses only strictly necessary cookies (staff sign-in session and language preference). We do not use marketing or analytics cookies.",
+    "learnMore": "View the privacy policy",
+    "accept": "Got it"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "toggle": "Show notifications",
+    "empty": "No notifications.",
+    "markAllRead": "Mark all read"
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Revenue, top services and employee performance in the selected range.",
+    "exportCsv": "Export CSV",
+    "exporting": "Exporting…",
+    "from": "From",
+    "to": "To",
+    "rangeInfo": "Range: {{from}} – {{to}}",
+    "empty": "No data in this range.",
+    "presets": {
+      "thisMonth": "This month",
+      "last7Days": "Last 7 days",
+      "last30Days": "Last 30 days",
+      "thisQuarter": "This quarter",
+      "custom": "Custom"
+    },
+    "kpi": {
+      "revenue": "Revenue",
+      "revenueHint": "Sum of prices for completed appointments.",
+      "appointments": "Completed appointments",
+      "appointmentsHint": "Number of appointments with COMPLETED status.",
+      "avgValue": "Average appointment value",
+      "avgValueHint": "Revenue / number of completed appointments.",
+      "noShow": "No-show %",
+      "noShowHint": "{{count}} no-show appointments in the range."
+    },
+    "charts": {
+      "revenueByDay": "Revenue by day",
+      "topServices": "Top services (by revenue)",
+      "employeesPerformance": "Employee performance"
+    },
+    "table": {
+      "employee": "Employee",
+      "appointments": "Appointments",
+      "revenue": "Revenue",
+      "avgValue": "Avg. value",
+      "noShow": "No-show"
+    }
+  },
+  "commissions": {
+    "rules": {
+      "title": "Commission rules",
+      "subtitle": "Per-employee base rate and optional per-service overrides with a validity window.",
+      "empty": "No rules match the current filters.",
+      "baseLabel": "Base rate",
+      "openEnded": "open-ended",
+      "deleteConfirm": "Delete commission rule ({{employee}} — {{scope}})? This cannot be undone.",
+      "actions": {
+        "add": "Add rule"
+      },
+      "filter": {
+        "employee": "Employee",
+        "allEmployees": "All",
+        "service": "Service",
+        "allServices": "All services",
+        "active": "Status",
+        "activeOpt": {
+          "all": "All",
+          "true": "Active",
+          "false": "Inactive"
+        }
+      },
+      "table": {
+        "employee": "Employee",
+        "scope": "Scope",
+        "percent": "Rate",
+        "validFrom": "From",
+        "validTo": "To",
+        "actions": "Actions"
+      },
+      "form": {
+        "titleCreate": "New commission rule",
+        "titleEdit": "Edit commission rule",
+        "employee": "Employee",
+        "employeePlaceholder": "select an employee",
+        "service": "Service",
+        "baseRule": "— base rate (all services) —",
+        "serviceHint": "Pick a specific service to override the base rate. Leave empty to set the base rate for every service this employee performs.",
+        "percent": "Commission rate",
+        "validFrom": "Valid from",
+        "validTo": "Valid to",
+        "validToHint": "Leave empty for an open-ended rule."
+      }
+    },
+    "payouts": {
+      "title": "Commission payouts",
+      "subtitle": "Monthly commission based on completed appointments.",
+      "exportCsv": "Export CSV",
+      "exporting": "Exporting…",
+      "employee": "Employee",
+      "selectEmployee": "select an employee",
+      "month": "Month",
+      "empty": "No completed appointments this month.",
+      "detailsTitle": "Appointments and commission lines",
+      "inProgressBanner": "The month is still in progress — amounts may still change.",
+      "warnings": {
+        "title": "Missing rule for {{count}} line(s) — commission counted as PLN 0.00."
+      },
+      "kpi": {
+        "appointments": "Completed appointments",
+        "revenue": "Revenue",
+        "commission": "Commission to pay"
+      },
+      "table": {
+        "date": "Date",
+        "client": "Client",
+        "service": "Service",
+        "price": "Price",
+        "percent": "Rate",
+        "commission": "Commission",
+        "ruleScope": "Rule"
+      },
+      "scope": {
+        "perService": "per service",
+        "base": "base",
+        "none": "missing"
+      }
+    }
+  },
+  "settings": {
+    "notifications": {
+      "title": "Notifications — system settings",
+      "subtitle": "Status of SMS, email and in-app delivery integrations.",
+      "statusActive": "Active",
+      "statusMock": "Preview mode (mock)",
+      "sms": {
+        "heading": "SMS delivery",
+        "howToActivate": "How to enable SMS delivery:",
+        "step1": "Create an account at smsapi.pl (free tier: 25 test messages).",
+        "step2": "Top up your balance (from PLN 49 gross = ~290 SMS at PLN 0.17 per SMS).",
+        "step3": "Generate an OAuth token and verify a sender name in the SMSAPI panel.",
+        "step4": "Set in your .env: SMS_PROVIDER=smsapi, SMSAPI_TOKEN=…, SMSAPI_FROM=… and restart the backend.",
+        "alternative": "Alternative: your own SIM via a GSM gateway (SMSEagle/Playsms — ~PLN 600–4000 hardware + SIM plan, SMS included with the carrier). Set SMS_PROVIDER=gsm, GSM_GATEWAY_URL and GSM_GATEWAY_TOKEN."
+      },
+      "email": {
+        "heading": "Email delivery",
+        "active": "Email is configured — messages are delivered through SMTP.",
+        "inactive": "Email is in preview mode — messages are written to logs only, nothing reaches the client. Configure SMTP_HOST, SMTP_USER and SMTP_PASSWORD in your .env.",
+        "from": "Sender address"
+      },
+      "inApp": {
+        "heading": "In-app notifications",
+        "description": "In-app notifications work out of the box and require no external service. They appear in the bell icon at the top right."
+      }
     }
   }
 }

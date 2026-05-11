@@ -11,7 +11,12 @@ import {
   type ConflictingAppointment,
   type Role,
 } from '@crm/shared';
+import { logger } from '../../infra/logger.js';
 import { prisma } from '../../infra/prisma.js';
+import {
+  enqueueAppointmentCancelled,
+  enqueueBookingCreated,
+} from '../notifications/service.js';
 import { audit } from '../../utils/audit.js';
 import {
   BadRequestError,
@@ -508,6 +513,11 @@ export async function create(
     },
   });
 
+  // Powiadomienia (Faza 10) — best-effort, błąd nie blokuje tworzenia wizyty.
+  enqueueBookingCreated({ appointmentId: created.id, source: 'STAFF' }).catch(
+    (err: unknown) => logger.error({ err }, 'enqueueBookingCreated failed'),
+  );
+
   return toItem(created);
 }
 
@@ -679,6 +689,10 @@ export async function cancel(
     ip: ctx.ip,
     metadata: { reason: reason ?? null, employeeId: current.employeeId },
   });
+
+  enqueueAppointmentCancelled({ appointmentId: id, source: 'STAFF' }).catch(
+    (err: unknown) => logger.error({ err }, 'enqueueAppointmentCancelled failed'),
+  );
 
   return toItem(updated);
 }
