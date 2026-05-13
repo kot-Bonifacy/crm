@@ -9,6 +9,7 @@ import type {
   UserDirectoryItem,
 } from '@crm/shared';
 import { useAuth } from '../auth/AuthContext';
+import { useLoyaltyCard } from '../loyalty/api';
 import { useServicesList } from '../services/api';
 import {
   extractWarnings,
@@ -123,6 +124,30 @@ export function AppointmentModal({ initial, onClose, employees }: Props): ReactN
     const price = selected.reduce((acc, s) => acc + Number(s.price), 0);
     return { duration, price };
   }, [services, form.serviceIds]);
+
+  // Karta lojalnościowa wybranego klienta (Faza 15). EMPLOYEE nie ma dostępu
+  // do endpointa → wyłączamy zapytanie (banner nie pokaże się przy widoku
+  // pracownika; pracownik widzi tier dopiero w `discount` na istniejącej
+  // wizycie po zapisie przez recepcję).
+  const canViewLoyalty = user?.role === 'ADMIN' || user?.role === 'RECEPTION';
+  const loyaltyClientId =
+    form.client && !form.client.anonymizedAt ? form.client.id : null;
+  const loyaltyQuery = useLoyaltyCard(loyaltyClientId, canViewLoyalty);
+  const loyaltyCard = loyaltyQuery.data ?? null;
+  const previewDiscount = useMemo(() => {
+    if (!loyaltyCard || loyaltyCard.effectivePercent <= 0) return null;
+    const pct = loyaltyCard.effectivePercent;
+    const discounted = totals.price * (1 - pct / 100);
+    const saved = totals.price - discounted;
+    return {
+      percent: pct,
+      tier: loyaltyCard.automaticTier,
+      manual: loyaltyCard.manualDiscountPercent,
+      originalPrice: totals.price,
+      discountedPrice: discounted,
+      saved,
+    };
+  }, [loyaltyCard, totals.price]);
 
   const create = useAppointmentCreate();
   const update = useAppointmentUpdate(apt?.id ?? 0);
@@ -338,6 +363,55 @@ export function AppointmentModal({ initial, onClose, employees }: Props): ReactN
                 <option value="BOOKED">{t('appointments.status.BOOKED')}</option>
                 <option value="CONFIRMED">{t('appointments.status.CONFIRMED')}</option>
               </select>
+            </section>
+          )}
+
+          {/* Banner lojalnościowy (Faza 15): pokazujemy zniżkę zaplanowaną
+              dla wybranego klienta. Tylko przy CREATE — w EDIT pokazujemy
+              snapshot z `apt.discount` niżej. */}
+          {!isEdit && previewDiscount && (
+            <section className="rounded-lg border border-brand-200 bg-brand-50/70 px-3 py-2 text-sm text-brand-900">
+              <div className="font-semibold">
+                {previewDiscount.manual > previewDiscount.percent - 1 &&
+                previewDiscount.tier === 0
+                  ? t('appointments.loyalty.bannerManual', {
+                      percent: previewDiscount.percent,
+                    })
+                  : previewDiscount.tier === 2
+                    ? t('appointments.loyalty.bannerVip', {
+                        percent: previewDiscount.percent,
+                      })
+                    : t('appointments.loyalty.bannerRegular', {
+                        percent: previewDiscount.percent,
+                      })}
+              </div>
+              {totals.price > 0 && (
+                <div className="mt-0.5 text-xs">
+                  {t('appointments.loyalty.savings', {
+                    original: previewDiscount.originalPrice.toFixed(2),
+                    discounted: previewDiscount.discountedPrice.toFixed(2),
+                    saved: previewDiscount.saved.toFixed(2),
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Snapshot zniżki dla istniejącej wizyty (Faza 15). */}
+          {isEdit && apt && apt.discount.percent > 0 && (
+            <section className="rounded-lg border border-brand-200 bg-brand-50/70 px-3 py-2 text-sm text-brand-900">
+              <div className="font-semibold">
+                {t('appointments.loyalty.applied', {
+                  percent: apt.discount.percent,
+                  amount: apt.discount.amount,
+                })}
+              </div>
+              <div className="mt-0.5 text-xs">
+                {t('appointments.loyalty.appliedHint', {
+                  original: apt.discount.originalTotalPrice,
+                  paid: apt.totalPrice,
+                })}
+              </div>
             </section>
           )}
 

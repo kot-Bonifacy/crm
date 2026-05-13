@@ -47,6 +47,25 @@ const EnvSchema = z.object({
   REMINDER_HOUR_OF_DAY: z.coerce.number().int().min(0).max(23).default(9),
 
   /**
+   * Faza 15 — karty lojalnościowe (system tierowy). Decyzja użytkownika:
+   * dwa progi, zniżki wymieniają się (a nie kumulują), konfiguracja w .env
+   * (zmiana wymaga restartu kontenera — akceptowalne, bo to ustawienie
+   * marketingowo-strategiczne, nie operacyjne).
+   *
+   *   visits < TIER_1_VISITS                                → 0% (brak tieru)
+   *   TIER_1_VISITS <= visits < TIER_2_VISITS                → TIER_1_PERCENT
+   *   visits >= TIER_2_VISITS                                → TIER_2_PERCENT
+   *
+   * Admin może też nadać klientowi minimalną zniżkę "wcześniej" przez
+   * `LoyaltyCard.manualDiscountPercent` (override floor; nie modyfikuje
+   * progu, tylko podnosi efektywną zniżkę).
+   */
+  LOYALTY_TIER_1_VISITS: z.coerce.number().int().min(1).default(10),
+  LOYALTY_TIER_1_PERCENT: z.coerce.number().int().min(0).max(100).default(10),
+  LOYALTY_TIER_2_VISITS: z.coerce.number().int().min(1).default(20),
+  LOYALTY_TIER_2_PERCENT: z.coerce.number().int().min(0).max(100).default(20),
+
+  /**
    * Bazowy URL portalu publicznego — używany do generowania linków
    * anuluj/przełóż w treści SMS/email. Domyślnie panel produkcyjny
    * pod nginx-gateway. W dev: ustaw `http://localhost:5173/stronka`.

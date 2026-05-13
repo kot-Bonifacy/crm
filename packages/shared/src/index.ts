@@ -705,7 +705,13 @@ export type AppointmentServiceSnapshot = {
   serviceId: number;
   name: string;
   durationMinutes: number;
-  price: string; // Decimal jako string "120.00"
+  /** Snapshot ceny po zniżce lojalnościowej (Faza 15). */
+  price: string;
+  /**
+   * Snapshot ceny katalogowej PRZED zniżką (Faza 15). NULL gdy klient nie
+   * miał zniżki w momencie tworzenia wizyty albo wizyta pochodzi sprzed F15.
+   */
+  originalPrice: string | null;
   order: number;
 };
 
@@ -722,6 +728,7 @@ export type AppointmentItem = {
   endAt: string;
   status: AppointmentStatus;
   source: AppointmentSource;
+  /** Suma cen pozycji po zniżce lojalnościowej (Faza 15) — to, co klient zapłacił. */
   totalPrice: string;
   totalDuration: number;
   cancelledAt: string | null;
@@ -731,6 +738,11 @@ export type AppointmentItem = {
   client: AppointmentClientSummary;
   employee: AppointmentEmployeeSummary;
   services: AppointmentServiceSnapshot[];
+  /**
+   * Snapshot informacji o zniżce lojalnościowej z momentu tworzenia wizyty
+   * (Faza 15). `percent=0` i `amount="0.00"` gdy klient nie miał zniżki.
+   */
+  discount: AppointmentDiscount;
 };
 
 /**
@@ -1336,3 +1348,116 @@ export type CommissionCalculationResponse = {
 /** GET /api/commissions/export — CSV z liniami prowizyjnymi za miesiąc. */
 export const CommissionExportQuerySchema = CommissionCalculateQuerySchema;
 export type CommissionExportQuery = z.infer<typeof CommissionExportQuerySchema>;
+
+// ---------------------------------------------------------------------
+// Faza 15 — Karty lojalnościowe (system tierowy)
+// ---------------------------------------------------------------------
+
+/**
+ * Tier ∈ 0 (brak) | 1 (stały klient) | 2 (VIP). Wartości stałe w czasie —
+ * raz dopisane do schematu DTO, używane przez backend (snapshot na wizycie)
+ * i frontend (badge / tekstowy label).
+ */
+export const LoyaltyTierSchema = z.union([z.literal(0), z.literal(1), z.literal(2)]);
+export type LoyaltyTier = z.infer<typeof LoyaltyTierSchema>;
+
+/**
+ * Konfiguracja progów. Backend dostarcza ją w odpowiedzi GET karty
+ * (potrzebne UI do podglądu "ile do następnego progu"). Wartości pochodzą
+ * z `.env` (LOYALTY_TIER_*_VISITS/PERCENT).
+ */
+export type LoyaltyTierConfig = {
+  tier1: { visits: number; percent: number };
+  tier2: { visits: number; percent: number };
+};
+
+/**
+ * Wyliczenie efektywnej zniżki dla klienta:
+ *   - `automaticTier` / `automaticPercent` — wynikają z liczby wizyt
+ *   - `manualPercent` — bonus admina (override floor)
+ *   - `effectivePercent = max(automaticPercent, manualPercent)`
+ *
+ * Helper jest pure i nie czyta .env — config wstrzykiwany. Backend trzyma
+ * źródło prawdy w env, ale używa tej samej funkcji, żeby UI i serwer
+ * liczyły identycznie (UI dostaje `effectivePercent` z backendu, ale chce
+ * też wiedzieć "ile do następnego tieru" lokalnie).
+ */
+export function computeLoyaltyDiscount(
+  visitsCount: number,
+  manualDiscountPercent: number,
+  config: LoyaltyTierConfig,
+): {
+  automaticTier: LoyaltyTier;
+  automaticPercent: number;
+  manualPercent: number;
+  effectivePercent: number;
+} {
+  const v = Math.max(0, Math.floor(visitsCount));
+  const m = Math.max(0, Math.min(100, Math.floor(manualDiscountPercent)));
+  let automaticTier: LoyaltyTier = 0;
+  let automaticPercent = 0;
+  // Wyższy próg wygrywa (decyzja: tiery się wymieniają, nie kumulują).
+  if (v >= config.tier2.visits) {
+    automaticTier = 2;
+    automaticPercent = config.tier2.percent;
+  } else if (v >= config.tier1.visits) {
+    automaticTier = 1;
+    automaticPercent = config.tier1.percent;
+  }
+  const effectivePercent = Math.max(automaticPercent, m);
+  return {
+    automaticTier,
+    automaticPercent,
+    manualPercent: m,
+    effectivePercent,
+  };
+}
+
+/**
+ * GET /api/loyalty/cards/:clientId — pełen widok karty + wyliczona zniżka.
+ *
+ * `totalSpent` jest sumą `Appointment.totalPrice` (po zniżce) dla wizyt
+ * COMPLETED. UI pokazuje ją jako "ile klient u nas wydał".
+ *
+ * `nextTier` — opcjonalne info: ile wizyt do następnego progu. NULL gdy
+ * klient jest już na najwyższym tierze. UI używa do paska postępu.
+ */
+export type LoyaltyCardDetail = {
+  clientId: number;
+  visitsCount: number;
+  totalSpent: string; // "1234.50"
+  manualDiscountPercent: number;
+  automaticTier: LoyaltyTier;
+  automaticPercent: number;
+  effectivePercent: number;
+  config: LoyaltyTierConfig;
+  nextTier: { tier: LoyaltyTier; visitsRemaining: number; percent: number } | null;
+  updatedAt: string;
+};
+
+/**
+ * PATCH /api/loyalty/cards/:clientId/manual-discount — admin nadaje/zmienia
+ * bonus. Wartość 0 czyści override (klient wraca na automatyczny tier).
+ * 100 to teoretyczne maksimum (klient płaci 0) — sensowne wartości to 10/20,
+ * ale nie blokujemy wyższych z góry (np. promocja "darmowa pierwsza wizyta").
+ */
+export const LoyaltyManualDiscountUpdateSchema = z.object({
+  manualDiscountPercent: z
+    .number()
+    .int('Procent musi być liczbą całkowitą.')
+    .min(0, 'Procent nie może być ujemny.')
+    .max(100, 'Procent nie może przekraczać 100.'),
+});
+export type LoyaltyManualDiscountUpdate = z.infer<typeof LoyaltyManualDiscountUpdateSchema>;
+
+/**
+ * Podsumowanie zniżki użytej w konkretnej wizycie. Pojawia się w
+ * `AppointmentItem.discount` — UI pokazuje na karcie wizyty "Klient
+ * miał 10% zniżki lojalnościowej (stały klient). Zaoszczędził 12,00 zł".
+ */
+export type AppointmentDiscount = {
+  percent: number; // efektywny snapshot z momentu tworzenia
+  loyaltyTier: LoyaltyTier; // 0/1/2 (z momentu tworzenia)
+  amount: string; // suma (originalPrice - price) z pozycji, "0.00" jeśli brak
+  originalTotalPrice: string; // suma originalPrice (lub price dla pre-F15)
+};

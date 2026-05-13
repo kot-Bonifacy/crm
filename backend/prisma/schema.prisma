@@ -149,6 +149,15 @@ model Appointment {
   totalPrice           Decimal   @default(0)
   totalDuration        Int       @default(0)
 
+  // Faza 15 — zniżka lojalnościowa.
+  // `discountPercent` — efektywny procent zniżki użytej przy tworzeniu wizyty
+  // (snapshot — kolejne zmiany konfiguracji tieru nie modyfikują istniejących
+  // wizyt). `loyaltyTier` ∈ 0 (brak)/1 (stały klient)/2 (VIP) — informacyjnie
+  // do UI/raportów; gdy zniżka jest manualnym overridem admina (manualDiscountPercent
+  // wyższy niż automatic) tier nadal pokazuje stan auto.
+  discountPercent Int @default(0)
+  loyaltyTier     Int @default(0)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -171,7 +180,12 @@ model AppointmentService {
   appointmentId   Int
   serviceId       Int
   durationMinutes Int // snapshot w momencie rezerwacji
-  price           Decimal // snapshot ceny
+  price           Decimal // snapshot ceny PO zniżce lojalnościowej (Faza 15)
+  // Faza 15: snapshot ceny katalogowej PRZED zniżką. NULL dla wizyt sprzed F15
+  // i wizyt bez zniżki (wówczas `price` jest jednocześnie ceną katalogową).
+  // Trzymane razem ze snapshotem ceny, żeby pokazać w UI/CSV ile faktycznie
+  // klient zaoszczędził (price + originalPrice → discount per pozycja).
+  originalPrice   Decimal?
   order           Int // kolejność wykonywania
 
   appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
@@ -241,10 +255,23 @@ model ScheduleException {
 model LoyaltyCard {
   id            Int     @id @default(autoincrement())
   clientId      Int     @unique
+  // Liczba wizyt zakończonych (COMPLETED). Inkrementowana w transakcji
+  // przy oznaczeniu wizyty jako COMPLETED. Decyduje o automatycznym tierze.
   visitsCount   Int     @default(0)
+  // Suma wartości faktycznie zostawionych w kasie (totalPrice wizyty po
+  // zniżce). Akumulujemy przy COMPLETED, do informacji/admina.
   totalSpent    Decimal @default(0)
+  // Pola sprzed Fazy 15 (jednorazowe rewardy z CLAUDE.md). Zachowane dla
+  // kompatybilności wstecznej z istniejącymi migracjami; system F15 jest
+  // tierowy (visitsCount → procent), więc te liczniki nie są używane.
   rewardsEarned Int     @default(0)
   rewardsUsed   Int     @default(0)
+
+  // Faza 15: bonus admina. Wartość 0..100. Działa jak podłoga zniżki —
+  // effectiveDiscount = max(automaticTier%, manualDiscountPercent). Admin
+  // może przyznać klientowi 10/20% zanim ten "zasłużył" wizytami; nie może
+  // jednak zdegradować klienta poniżej zasłużonego tieru.
+  manualDiscountPercent Int @default(0)
 
   updatedAt DateTime @updatedAt
 

@@ -22,6 +22,7 @@ import {
 } from '@crm/shared';
 import { logger } from '../../infra/logger.js';
 import { prisma } from '../../infra/prisma.js';
+import { snapshotLoyaltyForCreate } from '../loyalty/service.js';
 import {
   enqueueAppointmentCancelled,
   enqueueAppointmentRescheduled,
@@ -457,10 +458,8 @@ export async function createBooking(
     };
   });
   const totalDuration = resolved.reduce((acc, r) => acc + r.durationMinutes, 0);
-  const totalPrice = resolved.reduce(
-    (acc, r) => acc.plus(r.price),
-    new Prisma.Decimal(0),
-  );
+  // totalPrice wyliczamy dopiero po zastosowaniu zniżki lojalnościowej
+  // w transakcji (Faza 15). Tu liczymy tylko endAt do walidacji okna pracy.
   const endAt = addMinutes(startAt, totalDuration);
 
   // Walidacja okna pracy (sekcja 7 — wizyta MUSI mieścić się w oknie).
@@ -503,6 +502,15 @@ export async function createBooking(
       );
     }
 
+    // Faza 15: snapshot zniżki lojalnościowej (dla klienta istniejącego —
+    // nowy klient ma 0 wizyt, więc brak zniżki, ale i tak liczymy żeby
+    // utworzyć kartę). Pozycje dostają originalPrice + price po zniżce.
+    const snap = await snapshotLoyaltyForCreate(client.id, resolved, tx);
+    const totalPriceAfterDiscount = snap.priced.reduce(
+      (acc, p) => acc.plus(p.price),
+      new Prisma.Decimal(0),
+    );
+
     return tx.appointment.create({
       data: {
         clientId: client.id,
@@ -513,13 +521,16 @@ export async function createBooking(
         source: 'PUBLIC',
         cancelToken,
         cancelTokenExpiresAt,
-        totalPrice,
+        totalPrice: totalPriceAfterDiscount,
         totalDuration,
+        discountPercent: snap.discountPercent,
+        loyaltyTier: snap.loyaltyTier,
         services: {
-          create: resolved.map((r) => ({
+          create: snap.priced.map((r) => ({
             serviceId: r.serviceId,
             durationMinutes: r.durationMinutes,
             price: r.price,
+            originalPrice: r.originalPrice,
             order: r.order,
           })),
         },

@@ -3,7 +3,9 @@ import {
   AppointmentStatusSchema,
   AppointmentSourceSchema,
   ExceptionTypeSchema,
+  LoyaltyTierSchema,
   type AppointmentCreateRequest,
+  type AppointmentDiscount,
   type AppointmentItem,
   type AppointmentListQuery,
   type AppointmentUpdateRequest,
@@ -13,6 +15,10 @@ import {
 } from '@crm/shared';
 import { logger } from '../../infra/logger.js';
 import { prisma } from '../../infra/prisma.js';
+import {
+  recordCompletedVisit,
+  snapshotLoyaltyForCreate,
+} from '../loyalty/service.js';
 import {
   enqueueAppointmentCancelled,
   enqueueBookingCreated,
@@ -65,6 +71,27 @@ type AppointmentRowFull = Prisma.AppointmentGetPayload<{
   include: typeof APPOINTMENT_INCLUDE;
 }>;
 
+function buildDiscountSummary(r: AppointmentRowFull): AppointmentDiscount {
+  // Suma originalPrice (z fallbackiem do price dla pozycji sprzed F15 lub
+  // pozycji bez zniżki). Suma price = totalPrice wizyty (post-discount).
+  // amount = max(0, originalTotal - totalPaid) — w przyszłości jeśli ktoś
+  // zniweluje zniżkę edytem, nie pokazujemy ujemnej kwoty.
+  let originalTotal = new Prisma.Decimal(0);
+  let paidTotal = new Prisma.Decimal(0);
+  for (const s of r.services) {
+    originalTotal = originalTotal.add(s.originalPrice ?? s.price);
+    paidTotal = paidTotal.add(s.price);
+  }
+  const amount = originalTotal.sub(paidTotal);
+  const amountFixed = amount.lessThan(0) ? '0.00' : amount.toFixed(2);
+  return {
+    percent: r.discountPercent,
+    loyaltyTier: LoyaltyTierSchema.parse(r.loyaltyTier),
+    amount: amountFixed,
+    originalTotalPrice: originalTotal.toFixed(2),
+  };
+}
+
 function toItem(r: AppointmentRowFull): AppointmentItem {
   return {
     id: r.id,
@@ -99,8 +126,10 @@ function toItem(r: AppointmentRowFull): AppointmentItem {
       name: s.service.name,
       durationMinutes: s.durationMinutes,
       price: s.price.toFixed(2),
+      originalPrice: s.originalPrice ? s.originalPrice.toFixed(2) : null,
       order: s.order,
     })),
+    discount: buildDiscountSummary(r),
   };
 }
 
@@ -474,6 +503,16 @@ export async function create(
       throw new ConflictError('Slot zajęty.');
     }
 
+    // Faza 15: snapshot zniżki lojalnościowej. `snapshotLoyaltyForCreate`
+    // czyta kartę klienta w tej samej transakcji (find-or-create) i liczy
+    // effectiveDiscountPercent. Pozycje dostają originalPrice + price po
+    // zniżce; totalPrice wizyty to suma price (po zniżce).
+    const snap = await snapshotLoyaltyForCreate(input.clientId, resolved, tx);
+    const totalPriceAfterDiscount = snap.priced.reduce(
+      (acc, p) => acc.plus(p.price),
+      new Prisma.Decimal(0),
+    );
+
     return tx.appointment.create({
       data: {
         clientId: input.clientId,
@@ -482,13 +521,16 @@ export async function create(
         endAt: validation.endAt,
         status,
         source: 'STAFF',
-        totalPrice: validation.totalPrice,
+        totalPrice: totalPriceAfterDiscount,
         totalDuration: validation.totalDuration,
+        discountPercent: snap.discountPercent,
+        loyaltyTier: snap.loyaltyTier,
         services: {
-          create: resolved.map((r, idx) => ({
+          create: snap.priced.map((r, idx) => ({
             serviceId: r.serviceId,
             durationMinutes: r.durationMinutes,
             price: r.price,
+            originalPrice: r.originalPrice,
             order: r.order ?? idx,
           })),
         },
@@ -606,14 +648,31 @@ export async function update(
   }
 
   const updated = await prisma.$transaction(async (tx) => {
+    let nextDiscountPercent: number | undefined;
+    let nextLoyaltyTier: number | undefined;
+    let nextTotalPrice: Prisma.Decimal | number | undefined =
+      slotChanged ? (totalPrice as Prisma.Decimal | number) : undefined;
+
     if (input.services !== undefined) {
+      // Faza 15: services się zmieniły → re-snapshot zniżki na aktualnym
+      // stanie karty (klient mógł w międzyczasie zaliczyć wizytę i wejść
+      // na wyższy tier). Stare pozycje są kasowane, nowe dostają ceny po
+      // zniżce wyliczonej teraz.
+      const snap = await snapshotLoyaltyForCreate(current.clientId, resolved, tx);
+      nextDiscountPercent = snap.discountPercent;
+      nextLoyaltyTier = snap.loyaltyTier;
+      nextTotalPrice = snap.priced.reduce(
+        (acc, p) => acc.plus(p.price),
+        new Prisma.Decimal(0),
+      );
       await tx.appointmentService.deleteMany({ where: { appointmentId: id } });
       await tx.appointmentService.createMany({
-        data: resolved.map((r, idx) => ({
+        data: snap.priced.map((r, idx) => ({
           appointmentId: id,
           serviceId: r.serviceId,
           durationMinutes: r.durationMinutes,
           price: r.price,
+          originalPrice: r.originalPrice,
           order: r.order ?? idx,
         })),
       });
@@ -624,8 +683,10 @@ export async function update(
     if (slotChanged) {
       data.endAt = endAt;
       data.totalDuration = totalDuration;
-      data.totalPrice = totalPrice;
+      if (nextTotalPrice !== undefined) data.totalPrice = nextTotalPrice;
     }
+    if (nextDiscountPercent !== undefined) data.discountPercent = nextDiscountPercent;
+    if (nextLoyaltyTier !== undefined) data.loyaltyTier = nextLoyaltyTier;
     if (input.employeeId !== undefined) {
       data.employee = { connect: { id: newEmployeeId } };
     }
@@ -710,10 +771,22 @@ export async function complete(id: number, ctx: ActorCtx): Promise<AppointmentIt
     throw new ForbiddenError('Pracownik może zakończyć tylko własne wizyty.');
   }
 
-  const updated = await prisma.appointment.update({
-    where: { id },
-    data: { status: 'COMPLETED' },
-    include: APPOINTMENT_INCLUDE,
+  // Faza 15: update statusu + inkrement karty lojalnościowej w jednej
+  // transakcji. Idempotencja: complete() rzuca 409 jeśli status już
+  // COMPLETED, więc podwójne wywołanie nie zwiększy `visitsCount` dwa razy.
+  // Klient zanonimizowany — nadal liczymy wizytę (jeśli już istniała),
+  // bo karta zostaje (decyzja F15: zachowujemy LoyaltyCard po anonimizacji).
+  const updated = await prisma.$transaction(async (tx) => {
+    const upd = await tx.appointment.update({
+      where: { id },
+      data: { status: 'COMPLETED' },
+      include: APPOINTMENT_INCLUDE,
+    });
+    await recordCompletedVisit(tx, {
+      clientId: upd.clientId,
+      totalPrice: upd.totalPrice,
+    });
+    return upd;
   });
 
   await audit({

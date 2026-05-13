@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { extractApiError } from '../../lib/api';
 import { useAuth } from '../auth/AuthContext';
+import { LoyaltyCardSection } from '../loyalty/LoyaltyCardSection';
 import { ClientFormModal } from './ClientFormModal';
 import { ClientHistoryTab } from './ClientHistoryTab';
 import {
@@ -185,6 +186,8 @@ export function ClientDetailPage(): ReactNode {
               <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-800">{client.notes}</p>
             </div>
           )}
+
+          {!isAnon && <LoyaltyCardSection clientId={client.id} />}
 
           {isAdmin && (
             <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-zinc-200">

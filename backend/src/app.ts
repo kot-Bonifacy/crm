@@ -17,6 +17,7 @@ import { notificationsRouter } from './modules/notifications/routes.js';
 import { publicRouter } from './modules/public/routes.js';
 import { reportsRouter } from './modules/reports/routes.js';
 import { commissionsRouter } from './modules/commissions/routes.js';
+import { loyaltyRouter } from './modules/loyalty/routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -59,6 +60,7 @@ export function createApp(): Express {
   app.use('/api/public', publicRouter);
   app.use('/api/reports', reportsRouter);
   app.use('/api/commissions', commissionsRouter);
+  app.use('/api/loyalty', loyaltyRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -281,6 +281,14 @@
     "dnd": {
       "crossResourceBlocked": "To change the employee, open the appointment using the edit button.",
       "terminalBlocked": "Appointment is in a terminal state and cannot be moved."
+    },
+    "loyalty": {
+      "bannerRegular": "Regular client — {{percent}}% discount on this appointment.",
+      "bannerVip": "VIP client — {{percent}}% discount on this appointment.",
+      "bannerManual": "Admin discount bonus — {{percent}}% on this appointment.",
+      "savings": "Catalog price: {{original}} PLN → client pays {{discounted}} PLN (saving {{saved}} PLN).",
+      "applied": "Applied {{percent}}% discount — client saved {{amount}} PLN.",
+      "appliedHint": "Catalog price: {{original}} PLN → client paid {{paid}} PLN."
     }
   },
   "employees": {
@@ -586,6 +594,29 @@
         "none": "missing"
       }
     }
+  },
+  "loyalty": {
+    "title": "Loyalty card",
+    "thresholds": "Thresholds: {{v1}} visits → {{p1}}%, {{v2}} visits → {{p2}}%",
+    "visits": "Visits",
+    "totalSpent": "Total spent",
+    "tierLabel": "Current status",
+    "effectiveDiscount": "Current discount",
+    "tier": {
+      "none": "None",
+      "regular": "Regular",
+      "vip": "VIP"
+    },
+    "toNextTier": "{{remaining}} visits to tier {{tier}} ({{percent}}%).",
+    "manualSectionTitle": "Discount bonus (admin)",
+    "manualSectionHint": "Grant a minimum discount before the client earns a tier with visits. If the automatic discount becomes higher than the bonus, it takes precedence.",
+    "manualField": "Minimum discount",
+    "manualSave": "Save bonus",
+    "manualClear": "Clear bonus",
+    "manualSaved": "Saved.",
+    "manualCleared": "Bonus cleared — client falls back to the automatic tier.",
+    "manualInvalid": "Value must be an integer between 0 and 100.",
+    "errorLoading": "Failed to load the card."
   },
   "settings": {
     "notifications": {

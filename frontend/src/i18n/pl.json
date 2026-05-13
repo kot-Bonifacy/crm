@@ -281,6 +281,14 @@
     "dnd": {
       "crossResourceBlocked": "Aby zmienić pracownika, otwórz wizytę przyciskiem edycji.",
       "terminalBlocked": "Wizyta jest w stanie terminalnym i nie można jej już przesuwać."
+    },
+    "loyalty": {
+      "bannerRegular": "Klient stały — zniżka {{percent}}% na tę wizytę.",
+      "bannerVip": "Klient VIP — zniżka {{percent}}% na tę wizytę.",
+      "bannerManual": "Bonus zniżki od administratora — {{percent}}% na tę wizytę.",
+      "savings": "Cena katalogowa: {{original}} zł → klient zapłaci {{discounted}} zł (oszczędność {{saved}} zł).",
+      "applied": "Zastosowano zniżkę {{percent}}% — klient zaoszczędził {{amount}} zł.",
+      "appliedHint": "Cena katalogowa: {{original}} zł → klient zapłacił {{paid}} zł."
     }
   },
   "employees": {
@@ -586,6 +594,29 @@
         "none": "brak"
       }
     }
+  },
+  "loyalty": {
+    "title": "Karta lojalnościowa",
+    "thresholds": "Progi: {{v1}} wizyt → {{p1}}%, {{v2}} wizyt → {{p2}}%",
+    "visits": "Wizyty",
+    "totalSpent": "Łącznie wydane",
+    "tierLabel": "Aktualny status",
+    "effectiveDiscount": "Aktualna zniżka",
+    "tier": {
+      "none": "Brak",
+      "regular": "Stały klient",
+      "vip": "VIP"
+    },
+    "toNextTier": "Do {{tier}}. tieru ({{percent}}%) brakuje {{remaining}} wizyt.",
+    "manualSectionTitle": "Bonus zniżki (admin)",
+    "manualSectionHint": "Możesz przyznać klientowi minimalną zniżkę zanim zasłuży tieru wizytami. Automatyczna zniżka wyższa od bonusu i tak będzie obowiązywać.",
+    "manualField": "Minimalna zniżka",
+    "manualSave": "Zapisz bonus",
+    "manualClear": "Wyzeruj bonus",
+    "manualSaved": "Zapisano.",
+    "manualCleared": "Bonus wyzerowany — klient wraca na automatyczny tier.",
+    "manualInvalid": "Wartość musi być liczbą całkowitą 0–100.",
+    "errorLoading": "Nie udało się wczytać karty."
   },
   "settings": {
     "notifications": {
