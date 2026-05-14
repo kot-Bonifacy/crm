@@ -6,6 +6,7 @@
 
 import axios from 'axios';
 import type {
+  GalleryItemDto,
   PublicAvailabilityResponse,
   PublicBookingCreatedResponse,
   PublicBookingCreateRequest,
@@ -94,5 +95,25 @@ export async function rescheduleByToken(
     `/bookings/${encodeURIComponent(token)}/reschedule`,
     body,
   );
+  return res.data;
+}
+
+/**
+ * Faza 16 — pobiera publiczną galerię portfolio pracownika.
+ * Filtr po `serviceIds` zwraca zdjęcia z tagiem usługi z listy + zdjęcia
+ * "ogólne" (bez tagu). Bez auth.
+ */
+export async function fetchPublicGallery(args: {
+  userId: number;
+  serviceIds?: number[];
+}): Promise<GalleryItemDto[]> {
+  const res = await publicApi.get<GalleryItemDto[]>('/gallery', {
+    params: {
+      userId: args.userId,
+      ...(args.serviceIds && args.serviceIds.length > 0
+        ? { serviceIds: args.serviceIds.join(',') }
+        : {}),
+    },
+  });
   return res.data;
 }

@@ -7,11 +7,12 @@
  */
 
 import { execSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { rmSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import bcrypt from 'bcrypt';
 
 const dbFile = resolve(process.cwd(), 'prisma', 'test.db');
+const uploadsDir = resolve(process.cwd(), 'tmp', 'test-uploads');
 
 export default async function setup(): Promise<void> {
   try {
@@ -20,6 +21,14 @@ export default async function setup(): Promise<void> {
   } catch {
     // ignore
   }
+
+  // Faza 16 — czysty katalog uploadów dla każdej rundy testów.
+  try {
+    rmSync(uploadsDir, { force: true, recursive: true });
+  } catch {
+    // ignore
+  }
+  mkdirSync(uploadsDir, { recursive: true });
 
   execSync('npx prisma migrate deploy', {
     stdio: 'inherit',

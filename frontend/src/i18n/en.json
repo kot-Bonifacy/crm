@@ -14,6 +14,7 @@
     "reports": "Reports",
     "commissionsRules": "Commissions — rules",
     "commissionsPayouts": "Commissions — payouts",
+    "portfolio": "Portfolio",
     "comingSoon": "Coming soon"
   },
   "auth": {
@@ -643,6 +644,38 @@
         "heading": "In-app notifications",
         "description": "In-app notifications work out of the box and require no external service. They appear in the bell icon at the top right."
       }
+    }
+  },
+  "portfolio": {
+    "title": "Portfolio",
+    "subtitle": "Service photos — visible to clients in the public booking portal.",
+    "addPhoto": "Add photo",
+    "employee": "Employee",
+    "selectEmployee": "— select employee —",
+    "empty": "{{name}} has no portfolio photos yet.",
+    "emptyNoSelection": "Select an employee to see their portfolio.",
+    "photo": "Photo",
+    "confirmDelete": "Delete this photo?",
+    "limitReached": "Limit of {{limit}} photos reached. Delete some before adding more.",
+    "noServiceTag": "No service tag",
+    "upload": {
+      "title": "Add a portfolio photo",
+      "file": "File",
+      "fileHint": "JPG, PNG or WebP, up to {{mb}} MB.",
+      "caption": "Caption (optional)",
+      "captionPlaceholder": "e.g. Caramel highlights on dark blonde",
+      "service": "Service (optional)",
+      "serviceNone": "— no tag —",
+      "serviceHint": "Clients picking this service will see this photo in the booking portal.",
+      "submit": "Upload photo",
+      "errorMime": "Unsupported file type. Allowed: JPG, PNG, WebP.",
+      "errorSize": "File too large. Maximum size is {{mb}} MB.",
+      "errorNoFile": "Pick a file to upload."
+    },
+    "public": {
+      "viewPortfolio": "View portfolio",
+      "noPhotos": "This employee has no portfolio photos yet.",
+      "morePhotos": "+{{count}} more"
     }
   }
 }

@@ -109,6 +109,7 @@ model Service {
   employees        EmployeeService[]
   appointmentItems AppointmentService[]
   commissionRules  CommissionRule[]
+  galleryItems     GalleryItem[]
 }
 
 // =====================================================================
@@ -299,15 +300,27 @@ model CommissionRule {
 // Galeria portfolio pracownika
 // =====================================================================
 model GalleryItem {
-  id        Int      @id @default(autoincrement())
-  userId    Int
-  imageUrl  String
-  caption   String?
-  serviceId Int?
-  order     Int      @default(0)
-  createdAt DateTime @default(now())
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  // Ścieżka publiczna (URL) głównego zdjęcia w wymiarze prezentacyjnym.
+  // Generowana przez backend jako `/api/gallery/files/<uuid>.webp` po
+  // przeskalowaniu uploadu sharpem (max 1600px szerokości, jakość 85).
+  imageUrl     String
+  // Ścieżka publiczna miniatury 400×400 (cover). Trzymana osobno żeby
+  // portal/portal admin nie pobierał pełnego zdjęcia w siatce.
+  thumbnailUrl String?
+  caption      String?
+  // Opcjonalny tag usługi — pracownik może oznaczyć "to zdjęcie to
+  // koloryzacja". Portal publiczny filtruje galerię po wybranych usługach.
+  serviceId    Int?
+  order        Int      @default(0)
+  createdAt    DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  @@index([userId, order])
+  @@index([serviceId])
 }
 
 // =====================================================================

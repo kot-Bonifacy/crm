@@ -1461,3 +1461,85 @@ export type AppointmentDiscount = {
   amount: string; // suma (originalPrice - price) z pozycji, "0.00" jeśli brak
   originalTotalPrice: string; // suma originalPrice (lub price dla pre-F15)
 };
+
+// ---------------------------------------------------------------------
+// Faza 16 — Galeria portfolio pracowników
+// ---------------------------------------------------------------------
+
+/**
+ * Plik uploadu obsługujemy przez multer (multipart/form-data). Pola
+ * `caption` i `serviceId` przychodzą w tej samej formie jako stringi.
+ * Ten schemat waliduje payload po przetłumaczeniu (`req.body` po multerze).
+ *
+ * `serviceId` opcjonalny — pracownik może oznaczyć "to zdjęcie to
+ * koloryzacja" lub zostawić puste (ogólne portfolio). Portal publiczny
+ * filtruje galerię po wybranych usługach (Faza 16, decyzja użytkownika).
+ *
+ * Limit `caption` — 200 znaków, krótko (alt-text + ewentualny tytuł).
+ */
+export const GalleryItemCreateSchema = z.object({
+  caption: z
+    .string()
+    .trim()
+    .max(200, 'Opis może mieć najwyżej 200 znaków.')
+    .nullable()
+    .optional(),
+  serviceId: z
+    .union([z.string(), z.number()])
+    .transform((v) => (typeof v === 'string' ? v.trim() : v))
+    .transform((v) => {
+      if (v === '' || v === null || v === undefined) return null;
+      const n = typeof v === 'number' ? v : Number(v);
+      return Number.isFinite(n) ? n : NaN;
+    })
+    .refine((v) => v === null || (Number.isInteger(v) && v > 0), {
+      message: 'serviceId musi być dodatnią liczbą całkowitą lub puste.',
+    })
+    .nullable()
+    .optional(),
+});
+export type GalleryItemCreateRequest = z.infer<typeof GalleryItemCreateSchema>;
+
+export const GalleryItemUpdateSchema = z
+  .object({
+    caption: z
+      .string()
+      .trim()
+      .max(200, 'Opis może mieć najwyżej 200 znaków.')
+      .nullable()
+      .optional(),
+    serviceId: z.number().int().positive().nullable().optional(),
+    order: z.number().int().min(0).max(10_000).optional(),
+  })
+  .refine(
+    (v) => v.caption !== undefined || v.serviceId !== undefined || v.order !== undefined,
+    { message: 'Brak pól do zaktualizowania.' },
+  );
+export type GalleryItemUpdateRequest = z.infer<typeof GalleryItemUpdateSchema>;
+
+export const GalleryListQuerySchema = z.object({
+  userId: z.coerce.number().int().positive().optional(),
+  serviceId: z.coerce.number().int().positive().optional(),
+});
+export type GalleryListQuery = z.infer<typeof GalleryListQuerySchema>;
+
+/**
+ * Pełen DTO zdjęcia galerii. `userId` zostaje w polu, żeby UI łatwo
+ * filtrowało po właścicielu po stronie klienta (admin patrzy na cudze
+ * galerie i potrzebuje wiedzieć czyje to zdjęcie).
+ */
+export type GalleryItemDto = {
+  id: number;
+  userId: number;
+  imageUrl: string;
+  thumbnailUrl: string | null;
+  caption: string | null;
+  serviceId: number | null;
+  /** Lekkie info o usłudze — UI wyświetla nazwę bez dodatkowego fetcha. */
+  service: { id: number; name: string; category: string | null } | null;
+  order: number;
+  createdAt: string;
+};
+
+/** Limit liczby zdjęć per pracownik (decyzja Fazy 16, 20). */
+export const GALLERY_LIMIT_PER_USER = 20;

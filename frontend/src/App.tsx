@@ -19,6 +19,7 @@ import { PrivacyPage } from './features/privacy/PrivacyPage';
 import { ReportsPage } from './features/reports/ReportsPage';
 import { CommissionRulesPage } from './features/commissions/CommissionRulesPage';
 import { CommissionPayoutsPage } from './features/commissions/CommissionPayoutsPage';
+import { PortfolioPage } from './features/gallery/PortfolioPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -101,6 +102,14 @@ function App() {
                 element={
                   <ProtectedRoute roles={['ADMIN', 'EMPLOYEE']}>
                     <CommissionPayoutsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="portfolio"
+                element={
+                  <ProtectedRoute roles={['ADMIN', 'EMPLOYEE']}>
+                    <PortfolioPage />
                   </ProtectedRoute>
                 }
               />

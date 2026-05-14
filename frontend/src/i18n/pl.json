@@ -14,6 +14,7 @@
     "reports": "Raporty",
     "commissionsRules": "Prowizje — reguły",
     "commissionsPayouts": "Prowizje — rozliczenie",
+    "portfolio": "Portfolio",
     "comingSoon": "Wkrótce"
   },
   "auth": {
@@ -643,6 +644,38 @@
         "heading": "Powiadomienia w panelu",
         "description": "Powiadomienia in-app działają od razu — nie wymagają zewnętrznych serwisów. Pojawiają się w dzwoneczku w prawym górnym rogu."
       }
+    }
+  },
+  "portfolio": {
+    "title": "Portfolio",
+    "subtitle": "Zdjęcia wykonanych usług — widoczne dla klientów w portalu rezerwacyjnym.",
+    "addPhoto": "Dodaj zdjęcie",
+    "employee": "Pracownik",
+    "selectEmployee": "— wybierz pracownika —",
+    "empty": "{{name}} nie ma jeszcze zdjęć w portfolio.",
+    "emptyNoSelection": "Wybierz pracownika, aby zobaczyć jego portfolio.",
+    "photo": "Zdjęcie",
+    "confirmDelete": "Na pewno usunąć to zdjęcie?",
+    "limitReached": "Limit {{limit}} zdjęć osiągnięty. Usuń stare zanim dodasz nowe.",
+    "noServiceTag": "Bez przypisanej usługi",
+    "upload": {
+      "title": "Dodaj zdjęcie do portfolio",
+      "file": "Plik",
+      "fileHint": "JPG, PNG lub WebP, do {{mb}} MB.",
+      "caption": "Opis (opcjonalny)",
+      "captionPlaceholder": "np. Refleksy karmelowe na ciemnym blondzie",
+      "service": "Usługa (opcjonalna)",
+      "serviceNone": "— brak przypisania —",
+      "serviceHint": "Klienci wybierający tę usługę zobaczą zdjęcie w portalu rezerwacyjnym.",
+      "submit": "Wyślij zdjęcie",
+      "errorMime": "Nieobsługiwany format pliku. Dozwolone: JPG, PNG, WebP.",
+      "errorSize": "Plik za duży. Maksymalny rozmiar to {{mb}} MB.",
+      "errorNoFile": "Wybierz plik do uploadu."
+    },
+    "public": {
+      "viewPortfolio": "Zobacz portfolio",
+      "noPhotos": "Pracownik nie ma jeszcze zdjęć portfolio.",
+      "morePhotos": "+{{count}} więcej"
     }
   }
 }

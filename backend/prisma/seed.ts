@@ -14,6 +14,7 @@
 
 import { PrismaClient, Prisma } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import { seedGalleryForBookableEmployees } from './seed-gallery.js';
 
 // SQLite + Prisma 5 nie wspiera enumów — używamy string literals.
 // Źródło prawdy dozwolonych wartości: packages/shared/src/index.ts (RoleSchema).
@@ -356,12 +357,17 @@ async function main() {
   }
   console.log(`     OK: ${USERS.length} użytkowników`);
 
-  // 5. Podsumowanie
+  // 5. Galeria portfolio (Faza 16) — placeholdery SVG dla pracowników bookable.
+  console.log('  ↳ generuję galerię portfolio (placeholdery SVG)…');
+  await seedGalleryForBookableEmployees(prisma);
+
+  // 6. Podsumowanie
   const counts = {
     services: await prisma.service.count(),
     users: await prisma.user.count(),
     schedules: await prisma.schedule.count(),
     employeeServices: await prisma.employeeService.count(),
+    galleryItems: await prisma.galleryItem.count(),
   };
   console.log('🌱 Seed zakończony. Podsumowanie:', counts);
   console.log(`   Hasło testowe (wszystkie konta): "${TEST_PASSWORD}"`);

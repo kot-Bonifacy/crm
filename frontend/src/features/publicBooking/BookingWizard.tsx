@@ -4,16 +4,20 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type {
+  GalleryItemDto,
   PublicAvailabilityResponse,
   PublicBookingCreatedResponse,
   PublicEmployeeItem,
   PublicServiceItem,
 } from '@crm/shared';
+import { GalleryLightbox } from '../gallery/GalleryLightbox';
+import { assetUrl } from '../../lib/assetUrl';
 import { PublicLayout } from './PublicLayout';
 import {
   createBooking,
   fetchAvailability,
   fetchEmployees,
+  fetchPublicGallery,
   fetchServices,
   publicErrorMessage,
 } from './api';
@@ -355,6 +359,7 @@ function StepEmployee({
             <li key={e.id}>
               <EmployeeCard
                 employee={e}
+                serviceIds={selection.serviceIds}
                 checked={selection.employeeId === e.id}
                 onPick={() => onNext({ ...selection, employeeId: e.id, startAt: null, resolvedEmployee: null })}
               />
@@ -378,25 +383,52 @@ function StepEmployee({
 
 function EmployeeCard({
   employee,
+  serviceIds,
   isAny = false,
   checked,
   onPick,
 }: {
   employee?: PublicEmployeeItem;
+  serviceIds?: number[];
   isAny?: boolean;
   checked: boolean;
   onPick: () => void;
 }) {
   const { t } = useTranslation();
+  const [lightboxStart, setLightboxStart] = useState<number | null>(null);
+
+  // Galeria pracownika — filtrowana po wybranych usługach (zdjęcia z tagiem
+  // jednej z usług + ogólne bez tagu). Tylko dla konkretnego pracownika.
+  const gallery = useQuery<GalleryItemDto[]>({
+    queryKey: ['public', 'gallery', employee?.id, serviceIds],
+    queryFn: () => fetchPublicGallery({ userId: employee!.id, serviceIds }),
+    enabled: !isAny && !!employee,
+    staleTime: 5 * 60_000,
+  });
+
+  const items = gallery.data ?? [];
+  const previewCount = 3;
+  const visible = items.slice(0, previewCount);
+  const more = Math.max(0, items.length - previewCount);
+
+  const openLightbox = (e: React.MouseEvent, startIndex: number) => {
+    e.stopPropagation();
+    setLightboxStart(startIndex);
+  };
+
   return (
-    <button
-      type="button"
-      onClick={onPick}
-      className={`w-full rounded-lg p-4 text-left transition ${
-        checked ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-1 ring-zinc-200 hover:bg-zinc-50'
+    <div
+      className={`w-full rounded-lg p-4 transition ${
+        checked ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-1 ring-zinc-200'
       }`}
     >
-      <div className="flex items-start gap-3">
+      <button
+        type="button"
+        onClick={onPick}
+        className={`flex w-full items-start gap-3 text-left ${
+          checked ? '' : 'hover:bg-zinc-50/50'
+        }`}
+      >
         <span
           className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-medium text-white"
           style={{ backgroundColor: isAny ? '#a3a3a3' : (employee?.color ?? '#ec4899') }}
@@ -411,8 +443,47 @@ function EmployeeCard({
             {isAny ? t('publicBooking.employee.anyHint') : (employee?.bio ?? '')}
           </div>
         </div>
-      </div>
-    </button>
+      </button>
+
+      {/* Miniatury portfolio — tylko dla konkretnego pracownika (nie dla "Dowolny"). */}
+      {!isAny && visible.length > 0 ? (
+        <div className="mt-3 flex items-center gap-2">
+          {visible.map((it, idx) => (
+            <button
+              key={it.id}
+              type="button"
+              onClick={(e) => openLightbox(e, idx)}
+              className="h-16 w-16 overflow-hidden rounded-md ring-1 ring-zinc-200 transition hover:ring-brand-400"
+              aria-label={it.caption ?? t('portfolio.photo')}
+            >
+              <img
+                src={assetUrl(it.thumbnailUrl ?? it.imageUrl)}
+                alt={it.caption ?? ''}
+                loading="lazy"
+                className="h-full w-full object-cover"
+              />
+            </button>
+          ))}
+          {more > 0 ? (
+            <button
+              type="button"
+              onClick={(e) => openLightbox(e, previewCount)}
+              className="flex h-16 min-w-16 items-center justify-center rounded-md bg-zinc-100 px-3 text-xs font-medium text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-200"
+            >
+              {t('portfolio.public.morePhotos', { count: more })}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {lightboxStart !== null && items.length > 0 ? (
+        <GalleryLightbox
+          items={items}
+          initialIndex={Math.min(lightboxStart, items.length - 1)}
+          onClose={() => setLightboxStart(null)}
+        />
+      ) : null}
+    </div>
   );
 }
 

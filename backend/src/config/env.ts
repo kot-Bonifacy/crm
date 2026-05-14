@@ -77,6 +77,14 @@ const EnvSchema = z.object({
   SALON_NAME_EN: z.string().default('Beauty Studio'),
   /** Opcjonalny telefon kontaktowy salonu — dopisywany w SMS-ach. */
   SALON_PHONE: z.string().optional().default(''),
+
+  /**
+   * Faza 16 — galeria portfolio pracowników. Katalog na pliki uploadu
+   * (resize + thumbnail przez sharp). W dockerze montujemy `./sqlite_data:/data`,
+   * więc default `/data/uploads` ląduje na tym samym wolumenie co baza.
+   * W dev (bez dockera): ustaw `UPLOADS_DIR=./sqlite_data/uploads`.
+   */
+  UPLOADS_DIR: z.string().default('/data/uploads'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

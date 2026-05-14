@@ -45,8 +45,11 @@ backend/prisma/dev.db-journal
 backend/prisma/test.db
 backend/prisma/*.db-journal
 
-# uploads (gallery, runtime)
+# uploads (gallery, runtime — Faza 16)
 uploads/
+sqlite_data/uploads/
+backend/sqlite_data/
+backend/tmp/
 
 # coverage
 coverage/

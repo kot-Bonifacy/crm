@@ -8,6 +8,7 @@ import {
 } from '@crm/shared';
 import { validate } from '../../middleware/validate.js';
 import * as controller from './controller.js';
+import { getPublicList as getPublicGalleryList } from '../gallery/controller.js';
 
 export const publicRouter: Router = Router();
 
@@ -78,3 +79,10 @@ publicRouter.post(
   validate(PublicBookingRescheduleSchema),
   wrap(controller.postRescheduleByToken),
 );
+
+/**
+ * Faza 16 — galeria portfolio pracowników. Bez auth. Filtr po `userId`
+ * (wymagany) i opcjonalny `serviceIds` (CSV: "1,2,3"). Tylko zdjęcia
+ * pracowników active+bookable. Reużywa kontrolera z modułu gallery.
+ */
+publicRouter.get('/gallery', wrap(getPublicGalleryList));

@@ -18,6 +18,7 @@ import { publicRouter } from './modules/public/routes.js';
 import { reportsRouter } from './modules/reports/routes.js';
 import { commissionsRouter } from './modules/commissions/routes.js';
 import { loyaltyRouter } from './modules/loyalty/routes.js';
+import { galleryRouter } from './modules/gallery/routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -61,6 +62,7 @@ export function createApp(): Express {
   app.use('/api/reports', reportsRouter);
   app.use('/api/commissions', commissionsRouter);
   app.use('/api/loyalty', loyaltyRouter);
+  app.use('/api/gallery', galleryRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

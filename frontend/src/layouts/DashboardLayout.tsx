@@ -34,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
     enabled: true,
     roles: ['ADMIN', 'EMPLOYEE'],
   },
+  { to: '/portfolio', labelKey: 'nav.portfolio', enabled: true, roles: ['ADMIN', 'EMPLOYEE'] },
 ];
 
 export function DashboardLayout(): ReactNode {

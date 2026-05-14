@@ -30,7 +30,12 @@ const commissionsOtherEmail = 'commissions-other-test@tatanga.eu';
 let adminToken = '';
 let receptionToken = '';
 let employeeToken = '';
+// otherEmployeeToken jest pobierany w beforeAll na zapas (testy izolacji
+// "inny EMPLOYEE nie widzi cudzych prowizji" mogą tego potrzebować) — na
+// razie nieużywane. Trzymane jako zmienna modułu, void poniżej wycisza
+// noUnusedLocals (F14 dead code, dotknięte przy F16 typecheck).
 let otherEmployeeToken = '';
+void otherEmployeeToken;
 let commissionsEmpId = 0;
 let commissionsOtherId = 0;
 
