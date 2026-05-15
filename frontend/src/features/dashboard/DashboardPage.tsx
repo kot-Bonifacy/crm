@@ -34,10 +34,6 @@ export function DashboardPage() {
           <div className="mt-2 text-base text-zinc-900">#{user.id}</div>
         </div>
       </section>
-
-      <div className="rounded-lg border border-dashed border-zinc-300 bg-white p-6 text-sm text-zinc-500">
-        {t('dashboard.phase')}
-      </div>
     </div>
   );
 }

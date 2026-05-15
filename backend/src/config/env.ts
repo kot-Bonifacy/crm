@@ -23,12 +23,20 @@ const EnvSchema = z.object({
   JWT_REFRESH_TTL: z.string().default('7d'),
 
   // Cookie path widziany przez przeglądarkę. Domyślnie ścieżka publiczna
-  // przez nginx-gateway: `/stronka/api/auth`.
-  COOKIE_PATH: z.string().default('/stronka/api/auth'),
+  // przez nginx-gateway: `/crm/api/auth`.
+  COOKIE_PATH: z.string().default('/crm/api/auth'),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+
+  /**
+   * Faza 17 — hardening. W produkcji backend siedzi za nginx-gateway i głównym
+   * nginx VPS-a, więc widzi tylko origin domeny salonu. Wartość domyślna `*`
+   * pozwala działać w dev (vite proxy z localhost), w prod ustawiamy
+   * `https://tatanga.eu`. Lista CSV — można podać kilka domen.
+   */
+  CORS_ORIGIN: z.string().default('*'),
 
   // Faza 10 — Powiadomienia
   SMS_PROVIDER: z.enum(['mock', 'smsapi', 'gsm']).default('mock'),
@@ -68,9 +76,9 @@ const EnvSchema = z.object({
   /**
    * Bazowy URL portalu publicznego — używany do generowania linków
    * anuluj/przełóż w treści SMS/email. Domyślnie panel produkcyjny
-   * pod nginx-gateway. W dev: ustaw `http://localhost:5173/stronka`.
+   * pod nginx-gateway. W dev: ustaw `http://localhost:5173/crm`.
    */
-  PUBLIC_BOOKING_BASE_URL: z.string().default('https://tatanga.eu/stronka'),
+  PUBLIC_BOOKING_BASE_URL: z.string().default('https://tatanga.eu/crm'),
 
   /** Branding — używany w szablonach i nagłówku email. */
   SALON_NAME: z.string().default('Studio Piękności'),
@@ -85,6 +93,19 @@ const EnvSchema = z.object({
    * W dev (bez dockera): ustaw `UPLOADS_DIR=./sqlite_data/uploads`.
    */
   UPLOADS_DIR: z.string().default('/data/uploads'),
+
+  /**
+   * Faza 17 — katalog na backupy SQLite. Cron codzienny robi `VACUUM INTO`
+   * do `db-YYYY-MM-DD.sqlite`. Domyślnie `/data/backups` (montowany razem
+   * z bazą — snapshot VPS-a łapie kopię i live razem). W dev:
+   * `./sqlite_data/backups`.
+   */
+  BACKUP_DIR: z.string().default('/data/backups'),
+  /**
+   * Godzina (0–23) dziennego backupu. Domyślnie 03:00 — najmniejszy ruch
+   * w salonie. TZ wg env.TZ (Europe/Warsaw).
+   */
+  BACKUP_HOUR_OF_DAY: z.coerce.number().int().min(0).max(23).default(3),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -99,3 +120,29 @@ if (!parsed.success) {
 export const env: Env = parsed.data;
 export const isProd = env.NODE_ENV === 'production';
 export const isTest = env.NODE_ENV === 'test';
+
+/**
+ * Faza 17 — twarde walidacje produkcyjne. W dev/test luźno (żeby seed/.env.example
+ * działał z palcem), w prod blokujemy:
+ *   - default JWT_SECRET / JWT_REFRESH_SECRET (zawierające `change-me`),
+ *   - identyczne sekrety access i refresh,
+ *   - COOKIE_SECURE=false (cookie musi być TLS-only za nginx-em z HTTPS),
+ *   - CORS_ORIGIN=`*` (musi być konkretna domena).
+ */
+if (isProd) {
+  const errors: string[] = [];
+  if (env.JWT_SECRET.includes('change-me')) errors.push('JWT_SECRET ma wartość domyślną');
+  if (env.JWT_REFRESH_SECRET.includes('change-me'))
+    errors.push('JWT_REFRESH_SECRET ma wartość domyślną');
+  if (env.JWT_SECRET === env.JWT_REFRESH_SECRET)
+    errors.push('JWT_SECRET i JWT_REFRESH_SECRET są identyczne');
+  if (!env.COOKIE_SECURE) errors.push('COOKIE_SECURE=false (wymagane true w produkcji)');
+  if (env.CORS_ORIGIN.trim() === '*')
+    errors.push('CORS_ORIGIN=* (ustaw konkretną domenę, np. https://tatanga.eu)');
+
+  if (errors.length > 0) {
+    console.error('[env] Niedozwolona konfiguracja produkcyjna:');
+    for (const e of errors) console.error(`  - ${e}`);
+    process.exit(1);
+  }
+}

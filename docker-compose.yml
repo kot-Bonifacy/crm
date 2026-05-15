@@ -8,8 +8,8 @@
 #
 # Test lokalny:
 #   docker compose up --build
-#   -> http://localhost:8090/stronka/
-#   -> http://localhost:8090/stronka/api/health
+#   -> http://localhost:8090/crm/
+#   -> http://localhost:8090/crm/api/health
 # =====================================================================
 
 services:

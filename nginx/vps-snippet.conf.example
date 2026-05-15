@@ -1,0 +1,55 @@
+# =====================================================================
+# Faza 17 — fragment do dopisania w GŁÓWNYM nginx.conf VPS-a tatanga.eu.
+# =====================================================================
+# UWAGA: NIE jest to plik nginxa "do podpięcia" w nginx-include. To wzór
+# fragmentu, który ręcznie wkleja się do istniejącego `server { ... }`
+# bloku obsługującego `tatanga.eu` (z SSL, HTTP/2, HSTS).
+#
+# Założenia:
+#   - kontener CRM (nginx-gateway) słucha na hoście pod `127.0.0.1:8090`,
+#   - główny nginx serwuje `tatanga.eu` z TLS (Let's Encrypt),
+#   - reszta strony tatanga.eu działa bez zmian — tylko dopisujemy lokacje.
+#
+# Procedura wdrożenia (sekcja 15 CLAUDE.md):
+#   1. cp /etc/nginx/sites-enabled/tatanga.eu  /etc/nginx/sites-enabled/tatanga.eu.before-crm.bak
+#   2. wkleić poniższe `location` do bloku `server { ... }` tatanga.eu,
+#   3. nginx -t  (test składni),
+#   4. nginx -s reload  (TYLKO jeśli `-t` zwrócił OK),
+#   5. curl -I https://tatanga.eu/crm/api/health → 200 OK.
+#
+# Rollback: cp tatanga.eu.before-crm.bak  /etc/nginx/sites-enabled/tatanga.eu
+#           && nginx -t && nginx -s reload
+# =====================================================================
+
+# Bezpieczeństwo: HSTS, X-Frame, CSP frame-ancestors — zostawione głównemu
+# nginxowi. Backend (helmet) ustawia własne zabezpieczenia per response.
+
+location /crm/api/ {
+    proxy_pass         http://127.0.0.1:8090/crm/api/;
+    proxy_http_version 1.1;
+
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # Body limits — F16 upload galerii max 5MB, ale margines.
+    client_max_body_size 25m;
+    proxy_read_timeout   60s;
+}
+
+location /crm/ {
+    proxy_pass         http://127.0.0.1:8090/crm/;
+    proxy_http_version 1.1;
+
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+# Bez tego: użytkownik wpisujący `tatanga.eu/crm` (bez końcowego slasha)
+# trafia w 404, bo gateway-nginx-CRM dopasowuje tylko `/crm/`. Redirect 301.
+location = /crm {
+    return 301 https://$host/crm/;
+}

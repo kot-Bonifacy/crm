@@ -1,8 +1,9 @@
 import express, { type Express, type Request, type Response } from 'express';
-import cors from 'cors';
+import cors, { type CorsOptions } from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { pinoHttp } from 'pino-http';
+import { env, isProd } from './config/env.js';
 import { logger } from './infra/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { authRouter } from './modules/auth/routes.js';
@@ -30,15 +31,52 @@ export function createApp(): Express {
       autoLogging: { ignore: (req: { url?: string }) => req.url === '/api/health' },
     }),
   );
-  app.use(helmet());
+
+  // Faza 17 — helmet z konfiguracją dla SPA serwowanego z tego samego origin
+  // przez nginx-gateway. CSP wyłączamy domyślnie (nagłówki dla HTML pochodzą
+  // od nginx-gateway/SPA), ale crossOriginResourcePolicy ustawiamy na
+  // `same-site`, żeby pliki galerii (F16) działały z domeny gateway-a.
+  // HSTS zostawiamy nginx-owi VPS-a (ma cert TLS dla całej domeny).
   app.use(
-    cors({
-      origin: true,
-      credentials: true,
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'same-site' },
+      crossOriginEmbedderPolicy: false,
+      hsts: false,
     }),
   );
+
+  // Faza 17 — CORS. W dev (origin=*) zwracamy `true`, w prod akceptujemy tylko
+  // listę z env. `credentials: true` jest wymagane dla refresh-cookie.
+  const corsOptions: CorsOptions = (() => {
+    if (env.CORS_ORIGIN.trim() === '*') {
+      return { origin: true, credentials: true };
+    }
+    const allowList = env.CORS_ORIGIN.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return {
+      origin(origin, cb) {
+        // Same-origin (origin undefined) zawsze OK — przeglądarka tak właśnie
+        // wysyła żądania z naszego SPA przez nginx-gateway. Public portal też
+        // chodzi z `tatanga.eu` więc trafi do allowList.
+        if (!origin) return cb(null, true);
+        if (allowList.includes(origin)) return cb(null, true);
+        return cb(new Error(`CORS: origin ${origin} not allowed`));
+      },
+      credentials: true,
+    };
+  })();
+  app.use(cors(corsOptions));
+
   app.use(express.json());
   app.use(cookieParser());
+
+  // Logujemy efektywną konfigurację — pomocne przy debugowaniu produkcji.
+  logger.info(
+    { cors: env.CORS_ORIGIN, isProd, cookieSecure: env.COOKIE_SECURE },
+    '[app] security config',
+  );
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({

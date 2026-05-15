@@ -34,7 +34,6 @@
   "dashboard": {
     "welcome": "Welcome, {{name}}",
     "subtitle": "Your daily overview will appear here.",
-    "phase": "Phase 3 — panel scaffold. Next modules will be added in upcoming phases.",
     "role": "Role"
   },
   "roles": {

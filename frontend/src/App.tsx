@@ -34,7 +34,7 @@ const queryClient = new QueryClient({
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter basename="/stronka">
+      <BrowserRouter basename="/crm">
         <AuthProvider>
           <Routes>
             {/* Publiczny portal (Faza 9) — bez auth, własny layout. */}

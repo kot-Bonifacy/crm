@@ -243,10 +243,10 @@ function StepServices({
         </p>
       ) : (
         grouped.map(([cat, items]) => (
-          <fieldset key={cat} className="rounded-lg bg-white p-4 ring-1 ring-zinc-200">
-            <legend className="px-2 text-sm font-medium uppercase tracking-wide text-zinc-500">
+          <div key={cat} className="rounded-lg bg-white p-4 ring-1 ring-zinc-200">
+            <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-zinc-500">
               {cat}
-            </legend>
+            </h2>
             <ul className="space-y-2">
               {items.map((s) => {
                 const checked = picked.includes(s.id);
@@ -266,16 +266,20 @@ function StepServices({
                           else setPicked(picked.filter((x) => x !== s.id));
                         }}
                       />
-                      <div className="flex-1">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="font-medium text-zinc-900">{s.name}</span>
-                          <span className="text-sm font-medium text-zinc-700">
-                            {formatPrice(s.price)} zł
-                          </span>
+                      <div className="flex min-w-0 flex-1 items-start gap-4">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-zinc-900">{s.name}</div>
+                          {s.description ? (
+                            <div className="mt-0.5 text-xs text-zinc-500">{s.description}</div>
+                          ) : null}
                         </div>
-                        <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-zinc-500">
-                          <span>{s.description ?? ''}</span>
-                          <span>{formatDuration(s.durationMinutes)}</span>
+                        <div className="shrink-0 text-right tabular-nums">
+                          <div className="text-sm font-medium text-zinc-700">
+                            {formatPrice(s.price)} zł
+                          </div>
+                          <div className="mt-0.5 text-xs text-zinc-500">
+                            {formatDuration(s.durationMinutes)}
+                          </div>
                         </div>
                       </div>
                     </label>
@@ -283,7 +287,7 @@ function StepServices({
                 );
               })}
             </ul>
-          </fieldset>
+          </div>
         ))
       )}
 
@@ -867,8 +871,8 @@ function StepSuccess({
   onNew: () => void;
 }) {
   const { t } = useTranslation();
-  const cancelUrl = `/stronka/rezerwacja/anuluj/${result.cancelToken}`;
-  const rescheduleUrl = `/stronka/rezerwacja/przesun/${result.cancelToken}`;
+  const cancelUrl = `/crm/rezerwacja/anuluj/${result.cancelToken}`;
+  const rescheduleUrl = `/crm/rezerwacja/przesun/${result.cancelToken}`;
   const fullCancel = `${window.location.origin}${cancelUrl}`;
 
   // Auto-scroll do góry przy wejściu na success.

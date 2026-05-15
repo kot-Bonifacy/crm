@@ -1,7 +1,7 @@
 import axios, { AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 import { getAccessToken, setAccessToken } from './token';
 
-const baseURL = import.meta.env.VITE_API_BASE_URL ?? '/stronka/api';
+const baseURL = import.meta.env.VITE_API_BASE_URL ?? '/crm/api';
 
 export const api = axios.create({
   baseURL,

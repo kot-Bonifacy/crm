@@ -34,7 +34,6 @@
   "dashboard": {
     "welcome": "Witaj, {{name}}",
     "subtitle": "Tu pojawi się przegląd Twojego dnia.",
-    "phase": "Faza 3 — szkielet panelu. Kolejne moduły zostaną dodane w następnych fazach.",
     "role": "Rola"
   },
   "roles": {
