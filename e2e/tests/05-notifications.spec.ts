@@ -21,7 +21,7 @@ import {
 import {
   ADMIN_EMAIL,
   ADMIN_PASSWORD,
-  tomorrowDateISO,
+  nextWeekdayISO,
   uniquePhone,
   uniqueSuffix,
 } from './helpers.js';
@@ -35,7 +35,7 @@ test.describe('Faza 17 — E2E #5: Powiadomienia in-app', () => {
     const service = await apiGetSampleService(ctx, accessToken);
     const slot = await apiPickSlot({
       serviceId: service.id,
-      date: tomorrowDateISO(),
+      date: nextWeekdayISO(),
       preferredHour: 14,
     });
     const suffix = uniqueSuffix();
@@ -49,7 +49,7 @@ test.describe('Faza 17 — E2E #5: Powiadomienia in-app', () => {
     expect(booking.id).toBeGreaterThan(0);
 
     // ---- LOGIN + UI ----
-    await page.goto('/login');
+    await page.goto('/crm/login');
     await page.locator('#email').fill(ADMIN_EMAIL);
     await page.locator('#password').fill(ADMIN_PASSWORD);
     await page.getByRole('button', { name: /zaloguj|sign in/i }).click();

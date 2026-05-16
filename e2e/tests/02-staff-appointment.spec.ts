@@ -20,7 +20,7 @@ import {
   apiLogin,
   apiPickSlot,
 } from './api.js';
-import { tomorrowDateISO } from './helpers.js';
+import { nextWeekdayISO } from './helpers.js';
 
 test.describe('Faza 17 — E2E #2: Wizyta z panelu staffa', () => {
   test('klient + wizyta widoczne w UI po utworzeniu', async ({ page }) => {
@@ -37,7 +37,7 @@ test.describe('Faza 17 — E2E #2: Wizyta z panelu staffa', () => {
     const service = await apiGetSampleService(ctx, accessToken);
     const slot = await apiPickSlot({
       serviceId: service.id,
-      date: tomorrowDateISO(),
+      date: nextWeekdayISO(),
       preferredHour: 10,
     });
     const appointment = await apiCreateAppointment(ctx, accessToken, {
@@ -51,24 +51,25 @@ test.describe('Faza 17 — E2E #2: Wizyta z panelu staffa', () => {
     // UI: zaloguj się i sprawdź klienta na liście.
     await signInAsAdmin(page);
 
-    await page.goto('/clients');
+    await page.goto('/crm/clients');
     // Search po nazwie klienta (debounced 300 ms).
     const searchInput = page.locator('input[type="search"]').first();
     await searchInput.fill(firstName);
     await expect(page.locator('body')).toContainText(firstName, { timeout: 5000 });
 
     // UI: przejdź do kalendarza, sprawdź że wizyta jest renderowana.
-    await page.goto('/appointments');
+    await page.goto('/crm/appointments');
     // react-big-calendar generuje `.rbc-event` dla każdego wydarzenia.
-    // Czekamy aż przynajmniej jedno wydarzenie się pojawi (jutro w widoku dnia).
-    // Domyślnie kalendarz pokazuje DZIŚ — przejdziemy strzałką naprzód jeśli trzeba.
-    // Prostsze: kliknij toolbar "Następny" raz, żeby przejść na jutro.
-    const nextBtn = page
-      .getByRole('button', { name: /następ|next/i })
-      .first();
-    if (await nextBtn.isVisible().catch(() => false)) {
+    // Wizyta jest na nextWeekdayISO (najbliższy dzień powszedni) — w sobotę
+    // to poniedziałek (2 kliknięcia "Następny"), w piątek jutro. Klikamy
+    // strzałką naprzód dopóki kafelek się nie pojawi (max 7 dni naprzód).
+    const nextBtn = page.getByRole('button', { name: /następ|next/i }).first();
+    const event = page.locator('.rbc-event').first();
+    for (let i = 0; i < 7 && !(await event.isVisible().catch(() => false)); i += 1) {
+      if (!(await nextBtn.isVisible().catch(() => false))) break;
       await nextBtn.click();
+      await page.waitForLoadState('networkidle');
     }
-    await expect(page.locator('.rbc-event').first()).toBeVisible({ timeout: 10_000 });
+    await expect(event).toBeVisible({ timeout: 10_000 });
   });
 });

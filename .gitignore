@@ -43,7 +43,13 @@ sqlite_data/backups/*
 backend/prisma/dev.db
 backend/prisma/dev.db-journal
 backend/prisma/test.db
+backend/prisma/e2e.db
 backend/prisma/*.db-journal
+
+# Playwright (Faza 17) — artefakty per-run
+test-results/
+e2e/test-results/
+playwright-report/
 
 # uploads (gallery, runtime — Faza 16)
 uploads/

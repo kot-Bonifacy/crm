@@ -15,7 +15,7 @@ export const ADMIN_PASSWORD = 'Mopr2026';
 
 /** Loguje się jako admin. Po wyjściu — page jest na `/crm/` (dashboard). */
 export async function signInAsAdmin(page: Page): Promise<void> {
-  await page.goto('/login');
+  await page.goto('/crm/login');
   await page.locator('#email').fill(ADMIN_EMAIL);
   await page.locator('#password').fill(ADMIN_PASSWORD);
   await page.getByRole('button', { name: /zaloguj|sign in/i }).click();
@@ -50,6 +50,22 @@ export function uniquePhone(): string {
 export function tomorrowDateISO(): string {
   const d = new Date();
   d.setDate(d.getDate() + 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Najbliższy dzień powszedni (pon-pt) w przyszłości (≥jutro) w formacie
+ * YYYY-MM-DD. Bezpieczniejszy niż `tomorrowDateISO` — seed grafików tylko
+ * pn-pt, więc niedzielne uruchomienia testów inaczej kończą się "brak slotów".
+ */
+export function nextWeekdayISO(): string {
+  const d = new Date();
+  do {
+    d.setDate(d.getDate() + 1);
+  } while (d.getDay() === 0 || d.getDay() === 6);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');

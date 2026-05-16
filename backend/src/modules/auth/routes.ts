@@ -7,15 +7,23 @@ import * as controller from './controller.js';
 
 export const authRouter: Router = Router();
 
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 min
-  limit: 5,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: {
-    error: { code: 'TOO_MANY_REQUESTS', message: 'Za dużo prób logowania. Spróbuj za 15 minut.' },
-  },
-});
+// W trybie test wyłączamy limit — testy E2E i jednostkowe wielokrotnie
+// uderzają w /login (i wpadałyby w 429), a w produkcji limit zostaje.
+const loginLimiter =
+  process.env.NODE_ENV === 'test'
+    ? (_req: Request, _res: Response, next: NextFunction) => next()
+    : rateLimit({
+        windowMs: 15 * 60 * 1000, // 15 min
+        limit: 5,
+        standardHeaders: 'draft-8',
+        legacyHeaders: false,
+        message: {
+          error: {
+            code: 'TOO_MANY_REQUESTS',
+            message: 'Za dużo prób logowania. Spróbuj za 15 minut.',
+          },
+        },
+      });
 
 const wrap =
   (fn: (req: Request, res: Response) => Promise<unknown> | unknown) =>

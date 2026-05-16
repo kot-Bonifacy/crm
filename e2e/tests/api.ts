@@ -11,14 +11,17 @@
 
 import { request, type APIRequestContext } from '@playwright/test';
 
-const API_BASE = 'http://localhost:5000/api';
+// `baseURL` w Playwright newContext nie wspiera path-segmentu (new URL
+// nadpisuje go gdy ścieżki wywołań zaczynają się od `/`). Trzymamy więc
+// gołe host:port, a `/api/...` dokładamy w każdym wywołaniu.
+const API_BASE = 'http://localhost:5000';
 
 export async function apiLogin(email: string, password: string): Promise<{
   ctx: APIRequestContext;
   accessToken: string;
 }> {
   const ctx = await request.newContext({ baseURL: API_BASE });
-  const res = await ctx.post('/auth/login', { data: { email, password } });
+  const res = await ctx.post('/api/auth/login', { data: { email, password } });
   if (!res.ok()) {
     throw new Error(`Login API failed: ${res.status()} ${await res.text()}`);
   }
@@ -31,7 +34,7 @@ export async function apiCreateClient(
   token: string,
   data: { firstName: string; lastName?: string; phone: string },
 ): Promise<{ id: number }> {
-  const res = await ctx.post('/clients', {
+  const res = await ctx.post('/api/clients', {
     headers: { Authorization: `Bearer ${token}` },
     data: {
       firstName: data.firstName,
@@ -57,7 +60,7 @@ export async function apiGetSampleService(
   ctx: APIRequestContext,
   token: string,
 ): Promise<{ id: number; name: string }> {
-  const res = await ctx.get('/services', {
+  const res = await ctx.get('/api/services', {
     headers: { Authorization: `Bearer ${token}` },
   });
   const services = (await res.json()) as Array<{ id: number; name: string; active: boolean }>;
@@ -78,7 +81,7 @@ export async function apiPickSlot(args: {
   preferredHour?: number;
 }): Promise<{ employeeId: number; startAt: string }> {
   const ctx = await request.newContext({ baseURL: API_BASE });
-  const res = await ctx.get(`/public/availability`, {
+  const res = await ctx.get(`/api/public/availability`, {
     params: { serviceIds: String(args.serviceId), date: args.date },
   });
   if (!res.ok()) {
@@ -119,12 +122,12 @@ export async function apiCreateAppointment(
   token: string,
   data: { clientId: number; employeeId: number; serviceIds: number[]; startAt: string },
 ): Promise<{ id: number; startAt: string }> {
-  const res = await ctx.post('/appointments', {
+  const res = await ctx.post('/api/appointments', {
     headers: { Authorization: `Bearer ${token}` },
     data: {
       clientId: data.clientId,
       employeeId: data.employeeId,
-      serviceIds: data.serviceIds,
+      services: data.serviceIds.map((id, order) => ({ serviceId: id, order })),
       startAt: data.startAt,
       status: 'BOOKED',
       force: false,
@@ -145,7 +148,7 @@ export async function apiCreatePublicBooking(data: {
   phone: string;
 }): Promise<{ id: number; cancelToken: string }> {
   const ctx = await request.newContext({ baseURL: API_BASE });
-  const res = await ctx.post('/public/bookings', {
+  const res = await ctx.post('/api/public/bookings', {
     data: {
       serviceIds: data.serviceIds,
       employeeId: data.employeeId,

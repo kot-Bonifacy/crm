@@ -17,7 +17,7 @@ import {
   apiLogin,
   apiPickSlot,
 } from './api.js';
-import { tomorrowDateISO, uniquePhone, uniqueSuffix } from './helpers.js';
+import { nextWeekdayISO, uniquePhone, uniqueSuffix } from './helpers.js';
 
 test.describe('Faza 17 — E2E #4: Anulowanie rezerwacji', () => {
   test('klient anuluje przez link cancelToken; ponowne wejście pokazuje "już anulowane"', async ({
@@ -29,7 +29,7 @@ test.describe('Faza 17 — E2E #4: Anulowanie rezerwacji', () => {
     const service = await apiGetSampleService(ctx, accessToken);
     const slot = await apiPickSlot({
       serviceId: service.id,
-      date: tomorrowDateISO(),
+      date: nextWeekdayISO(),
       preferredHour: 13,
     });
     const suffix = uniqueSuffix();
@@ -44,7 +44,7 @@ test.describe('Faza 17 — E2E #4: Anulowanie rezerwacji', () => {
     expect(booking.cancelToken).toBeTruthy();
 
     // ---- ANULOWANIE ----
-    await page.goto(`/rezerwacja/anuluj/${booking.cancelToken}`);
+    await page.goto(`/crm/rezerwacja/anuluj/${booking.cancelToken}`);
 
     // Strona pokazuje szczegóły wizyty + przycisk "Anuluj".
     await expect(page.locator('h1').first()).toContainText(/anuluj|cancel/i);
@@ -58,7 +58,7 @@ test.describe('Faza 17 — E2E #4: Anulowanie rezerwacji', () => {
 
     // Ponowne wejście pod ten sam link → backend zwraca 404
     // (cancelToken został wyzerowany), strona pokazuje "już anulowane".
-    await page.goto(`/rezerwacja/anuluj/${booking.cancelToken}`);
+    await page.goto(`/crm/rezerwacja/anuluj/${booking.cancelToken}`);
     await expect(page.locator('body')).toContainText(
       /już anulowan|already|wygasł|expired|not found|nie znalez/i,
       { timeout: 5_000 },
