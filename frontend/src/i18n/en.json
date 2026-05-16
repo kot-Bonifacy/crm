@@ -138,8 +138,6 @@
       "phone": "Phone",
       "phoneHint": "Polish numbers can be entered without country code (e.g. 512 345 678).",
       "email": "Email",
-      "notes": "Reception notes",
-      "notesPlaceholder": "Preferences, allergies, remarks (visible to staff).",
       "rodoConsent": "GDPR consent collected",
       "rodoConsentHint": "Check if the client accepted data processing (e.g. verbally or on paper).",
       "marketingConsent": "Marketing consent",
@@ -360,6 +358,28 @@
     "errors": {
       "bodyRequired": "Note body cannot be empty."
     }
+  },
+  "clientNote": {
+    "sectionTitle": "Main note about the client",
+    "sectionSubtitle": "Visible every time you serve this client (visit modal, list, calendar).",
+    "bannerTitle": "Client note",
+    "iconLabel": "Client has a main note",
+    "add": "Add note",
+    "empty": "No main note yet — click \"Add note\" to save preferences, allergies or remarks visible to the team.",
+    "placeholder": "Preferences, allergies, family context, stories — anything worth remembering for the next visit.",
+    "visibilityLabel": "Visibility",
+    "visibility": {
+      "EMPLOYEE": "Private",
+      "TEAM": "Team",
+      "teamHint": "All signed-in staff can see and edit.",
+      "employeeHint": "Only you and the administrator can see it; other staff serving this client will not."
+    },
+    "visibilityEmployeeHint": "Private note — visible only to the author and admin.",
+    "privateWarning": "A private note will NOT appear to other staff serving this client. Pick \"Team\" if it should be visible to everyone.",
+    "lastEditedBy": "Last edited by {{name}} · {{date}}",
+    "authoredBy": "Author: {{name}}",
+    "editInProfile": "Edit in client profile ↗",
+    "deleteConfirm": "Delete the client's main note? This action cannot be undone."
   },
   "history": {
     "searchPlaceholder": "Search note text…",

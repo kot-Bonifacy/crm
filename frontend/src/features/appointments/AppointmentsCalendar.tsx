@@ -187,13 +187,30 @@ export function AppointmentsCalendar({
   }, []);
 
   // Render eventu — kompaktowa wersja z godziną + statusem dla widoczności.
+  // Faza 18: ikona 📌 + tooltip z fragmentem głównej notatki klienta
+  // (jeśli klient ją ma i viewer ją widzi).
   const EventComponent = ({ event }: RbcEventProps<CalendarEvent>): ReactNode => {
     const a = event.appointment;
     const start = new Date(a.startAt);
     const time = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`;
+    const mainNote = a.client.mainNote;
+    const noteTooltip = mainNote
+      ? `${t('clientNote.bannerTitle')}: ${mainNote.bodyPreview}${mainNote.hasMore ? '…' : ''}`
+      : undefined;
     return (
       <div className="text-xs leading-tight">
-        <div className="font-medium">{event.title}</div>
+        <div className="font-medium">
+          {mainNote && (
+            <span
+              aria-label={t('clientNote.iconLabel') ?? 'main note'}
+              title={noteTooltip}
+              className="mr-1"
+            >
+              📌
+            </span>
+          )}
+          {event.title}
+        </div>
         <div>
           {time} · {a.totalDuration}m · {a.totalPrice} zł
         </div>

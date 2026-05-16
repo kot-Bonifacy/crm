@@ -197,10 +197,9 @@ describe('clients CRUD', () => {
     const res = await request(app)
       .patch(`/api/clients/${clientId}`)
       .set('Authorization', `Bearer ${receptionToken}`)
-      .send({ firstName: 'Anna Maria', notes: 'Preferuje rano.' });
+      .send({ firstName: 'Anna Maria' });
     expect(res.status).toBe(200);
     expect(res.body.firstName).toBe('Anna Maria');
-    expect(res.body.notes).toBe('Preferuje rano.');
   });
 
   it('zdjęcie zgody RODO czyści rodoConsentAt', async () => {

@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { LoyaltyCardSection } from '../loyalty/LoyaltyCardSection';
 import { ClientFormModal } from './ClientFormModal';
 import { ClientHistoryTab } from './ClientHistoryTab';
+import { ClientMainNoteSection } from './ClientMainNoteSection';
 import {
   downloadClientExport,
   useClientAnonymize,
@@ -178,14 +179,7 @@ export function ClientDetailPage(): ReactNode {
             />
           </div>
 
-          {client.notes && (
-            <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-zinc-200">
-              <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-                {t('clients.form.notes')}
-              </div>
-              <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-800">{client.notes}</p>
-            </div>
-          )}
+          <ClientMainNoteSection clientId={client.id} disabled={isAnon} />
 
           {!isAnon && <LoyaltyCardSection clientId={client.id} />}
 

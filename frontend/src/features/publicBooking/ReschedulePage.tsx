@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -36,6 +36,18 @@ function formatTime(iso: string, locale: string): string {
   });
 }
 
+function formatDateLong(isoDate: string, locale: string): string {
+  // isoDate to "YYYY-MM-DD"; renderujemy w lokalnej strefie czasu (bez UTC shift).
+  const [y, m, d] = isoDate.split('-').map((n) => Number.parseInt(n, 10));
+  const dt = new Date(y, (m ?? 1) - 1, d ?? 1);
+  return dt.toLocaleDateString(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
 export function ReschedulePage() {
   const { t, i18n } = useTranslation();
   const params = useParams<{ token: string }>();
@@ -44,6 +56,25 @@ export function ReschedulePage() {
 
   const [date, setDate] = useState<string>(todayISO());
   const [done, setDone] = useState(false);
+  const dateInputRef = useRef<HTMLInputElement>(null);
+
+  const openDatePicker = () => {
+    const el = dateInputRef.current;
+    if (!el) return;
+    // showPicker() jest dostępne w Chrome 99+/Firefox 101+/Safari 16+ i
+    // wymaga gestu użytkownika (onClick je spełnia). Fallback: focus + click.
+    const anyEl = el as HTMLInputElement & { showPicker?: () => void };
+    if (typeof anyEl.showPicker === 'function') {
+      try {
+        anyEl.showPicker();
+        return;
+      } catch {
+        // niektóre przeglądarki rzucają gdy input ukryty — fallback niżej.
+      }
+    }
+    el.focus();
+    el.click();
+  };
 
   const booking = useQuery({
     queryKey: ['public', 'booking', token],
@@ -52,7 +83,7 @@ export function ReschedulePage() {
     retry: false,
   });
 
-  const serviceIds = booking.data?.services.map((s) => s.id) ?? [];
+  const serviceIds = booking.data?.services.map((s) => s.serviceId) ?? [];
   const employeeId = booking.data?.employee.id;
 
   const availability = useQuery<PublicAvailabilityResponse>({
@@ -62,7 +93,7 @@ export function ReschedulePage() {
         // Reschedule trzyma usługi i pracownika — jednak `availability`
         // jest po stronie BE liczone od bazowych durations w Service.
         // To szacunkowe sloty; finalna walidacja przy POST /reschedule.
-        serviceIds: booking.data!.services.map((s) => s.id),
+        serviceIds: booking.data!.services.map((s) => s.serviceId),
         employeeId: booking.data!.employee.id,
         date,
       }),
@@ -143,18 +174,48 @@ export function ReschedulePage() {
           </p>
         </div>
 
-        <div className="rounded-lg bg-white p-4 ring-1 ring-zinc-200">
-          <label className="block text-sm font-medium text-zinc-700">
-            {t('publicBooking.slot.datePicker')}
-          </label>
+        <button
+          type="button"
+          onClick={openDatePicker}
+          className="group relative flex w-full items-center justify-between gap-4 rounded-lg bg-white p-6 text-left ring-1 ring-zinc-200 transition hover:bg-brand-50 hover:ring-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        >
+          <div>
+            <span className="block text-xs font-medium uppercase tracking-wide text-zinc-500">
+              {t('publicBooking.slot.datePicker')}
+            </span>
+            <span className="mt-1 block text-xl font-semibold text-zinc-900 first-letter:uppercase">
+              {formatDateLong(date, i18n.language)}
+            </span>
+          </div>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            className="h-7 w-7 shrink-0 text-zinc-400 transition group-hover:text-brand-500"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M6.75 3v2.25M17.25 3v2.25M3.75 8.25h16.5M4.5 6h15a.75.75 0 0 1 .75.75v12a1.5 1.5 0 0 1-1.5 1.5h-13.5a1.5 1.5 0 0 1-1.5-1.5v-12A.75.75 0 0 1 4.5 6Z"
+            />
+          </svg>
+          {/* Ukryty natywny input — selektor otwierany przez showPicker().
+              Brak możliwości wpisania daty ręcznie (input jest sr-only,
+              nie da się go sfokusować klawiaturą poza tym wywołaniem). */}
           <input
+            ref={dateInputRef}
             type="date"
             value={date}
             min={todayISO()}
             onChange={(e) => setDate(e.target.value)}
-            className="mt-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500"
+            tabIndex={-1}
+            aria-hidden="true"
+            className="sr-only"
           />
-        </div>
+        </button>
 
         {availability.isLoading ? <p>{t('publicBooking.loading')}</p> : null}
         {availability.error ? (

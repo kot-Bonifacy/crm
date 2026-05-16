@@ -571,6 +571,7 @@ export async function createBooking(
     employee: result.employee,
     services: result.services.map((s) => ({
       id: s.id,
+      serviceId: s.serviceId,
       name: s.service.name,
       durationMinutes: s.durationMinutes,
       price: s.price.toFixed(2),
@@ -611,6 +612,7 @@ export async function getByToken(cancelToken: string): Promise<PublicBookingDeta
     client: apt.client,
     services: apt.services.map((s) => ({
       id: s.id,
+      serviceId: s.serviceId,
       name: s.service.name,
       durationMinutes: s.durationMinutes,
       price: s.price.toFixed(2),
@@ -790,6 +792,7 @@ export async function rescheduleByToken(
     employee: updated.employee,
     services: updated.services.map((s) => ({
       id: s.id,
+      serviceId: s.serviceId,
       name: s.service.name,
       durationMinutes: s.durationMinutes,
       price: s.price.toFixed(2),

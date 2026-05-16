@@ -32,11 +32,11 @@ export function GalleryLightbox({ items, initialIndex, onClose }: Props): ReactN
   const current = items[index]!;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-2 sm:p-4" onClick={onClose}>
       <button
         type="button"
         onClick={onClose}
-        className="absolute right-4 top-4 text-3xl text-white/80 hover:text-white"
+        className="absolute right-3 top-3 flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-3xl text-white shadow-lg ring-1 ring-white/20 hover:bg-white/25"
         aria-label={t('common.cancel')}
       >
         ×
@@ -50,7 +50,7 @@ export function GalleryLightbox({ items, initialIndex, onClose }: Props): ReactN
               e.stopPropagation();
               setIndex((i) => (i - 1 + items.length) % items.length);
             }}
-            className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-2xl text-white hover:bg-white/20"
+            className="absolute left-3 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-4xl text-white shadow-lg ring-1 ring-white/20 hover:bg-white/25"
             aria-label="prev"
           >
             ‹
@@ -61,7 +61,7 @@ export function GalleryLightbox({ items, initialIndex, onClose }: Props): ReactN
               e.stopPropagation();
               setIndex((i) => (i + 1) % items.length);
             }}
-            className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-2xl text-white hover:bg-white/20"
+            className="absolute right-3 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-4xl text-white shadow-lg ring-1 ring-white/20 hover:bg-white/25"
             aria-label="next"
           >
             ›
@@ -69,11 +69,11 @@ export function GalleryLightbox({ items, initialIndex, onClose }: Props): ReactN
         </>
       )}
 
-      <div className="flex max-h-full max-w-5xl flex-col items-center gap-4" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-full w-full max-w-7xl flex-col items-center gap-4" onClick={(e) => e.stopPropagation()}>
         <img
           src={assetUrl(current.imageUrl)}
           alt={current.caption ?? ''}
-          className="max-h-[80vh] max-w-full rounded-lg object-contain shadow-2xl"
+          className="max-h-[90vh] w-auto max-w-full rounded-lg object-contain shadow-2xl"
         />
         <div className="text-center text-sm text-white/90">
           {current.caption && <div className="font-medium">{current.caption}</div>}

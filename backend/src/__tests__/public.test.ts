@@ -384,6 +384,34 @@ describe('public — booking', () => {
     expect(res.body.id).toBe(appointmentId);
     expect(res.body.client.phone).toBe('+48700100100');
     expect(res.body.services).toHaveLength(2);
+    // Regression guard: serviceId (katalog) musi być odrębne od id (line item)
+    // — frontend reschedule używa serviceId do zapytania o sloty.
+    for (const s of res.body.services as Array<{ id: number; serviceId: number }>) {
+      expect(typeof s.serviceId).toBe('number');
+      expect(s.serviceId).toBeGreaterThan(0);
+    }
+    const returnedServiceIds = (res.body.services as Array<{ serviceId: number }>).map(
+      (s) => s.serviceId,
+    );
+    expect(returnedServiceIds.sort()).toEqual([serviceAId, serviceBId].sort());
+  });
+
+  it('reschedule flow: serviceId z podglądu działa w /availability (regresja)', async () => {
+    // Klient po rezerwacji wchodzi na link "Przełóż". Frontend pobiera podgląd,
+    // bierze serviceId z services[] i woła /availability. Wcześniej używał `id`
+    // (= AppointmentService.id), przez co BE zwracał 400 "Wybrana usługa nie istnieje".
+    const detail = await request(app).get(`/api/public/bookings/${cancelToken}`);
+    expect(detail.status).toBe(200);
+    const serviceIds = (detail.body.services as Array<{ serviceId: number }>)
+      .map((s) => s.serviceId)
+      .join(',');
+    const employeeId = detail.body.employee.id as number;
+
+    const avail = await request(app).get(
+      `/api/public/availability?serviceIds=${serviceIds}&employeeId=${employeeId}&date=${thuISO}`,
+    );
+    expect(avail.status).toBe(200);
+    expect(Array.isArray(avail.body.slots)).toBe(true);
   });
 
   it('GET /public/bookings/:bad-token → 404', async () => {

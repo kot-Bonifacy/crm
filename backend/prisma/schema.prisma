@@ -53,6 +53,8 @@ model User {
   commissions        CommissionRule[]
   notifications      Notification[]
   refreshTokens      RefreshToken[]
+  clientMainNotesAuthored    ClientMainNote[] @relation("ClientMainNoteAuthor")
+  clientMainNotesLastEdited  ClientMainNote[] @relation("ClientMainNoteLastEditor")
 }
 
 // =====================================================================
@@ -64,7 +66,6 @@ model Client {
   lastName         String?
   phone            String    @unique // znormalizowany E.164 / +48XXXXXXXXX
   email            String?
-  notes            String? // ogólne notatki recepcji
   marketingConsent Boolean   @default(false)
   rodoConsent      Boolean   @default(false)
   rodoConsentAt    DateTime?
@@ -87,8 +88,36 @@ model Client {
 
   appointments Appointment[]
   loyaltyCard  LoyaltyCard?
+  mainNote     ClientMainNote?
 
   @@index([searchKey])
+}
+
+// =====================================================================
+// Notatka główna klienta (Faza 18) — JEDNA na klienta, widoczna przy
+// każdej obsłudze tego klienta (modal wizyty, kafelek w kalendarzu,
+// lista klientów). Widoczność EMPLOYEE/TEAM analogicznie do notatek
+// wizyt (model Note): EMPLOYEE = tylko autor i ADMIN; TEAM = cały
+// zespół (RECEPTION/EMPLOYEE/ADMIN) widzi i edytuje. `lastEditedBy`
+// trzymamy osobno od `author`, żeby pokazać kto OSTATNIO modyfikował
+// (autor zostaje pierwszy; każda edycja aktualizuje lastEditedBy).
+// =====================================================================
+model ClientMainNote {
+  id               Int      @id @default(autoincrement())
+  clientId         Int      @unique
+  body             String
+  // visibility ∈ "EMPLOYEE" | "TEAM"
+  visibility       String   @default("TEAM")
+  authorId         Int // autor — pierwszy zapis
+  lastEditedById   Int // ostatni edytor (przy create = authorId)
+  lastEditedAt     DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client       Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  author       User   @relation("ClientMainNoteAuthor", fields: [authorId], references: [id])
+  lastEditedBy User   @relation("ClientMainNoteLastEditor", fields: [lastEditedById], references: [id])
 }
 
 // =====================================================================

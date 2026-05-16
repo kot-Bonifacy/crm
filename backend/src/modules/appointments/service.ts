@@ -25,6 +25,10 @@ import {
 } from '../notifications/service.js';
 import { audit } from '../../utils/audit.js';
 import {
+  mainNoteVisibilityFilter,
+  toMainNotePreview,
+} from '../clientNotes/service.js';
+import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
@@ -48,27 +52,45 @@ type ActorCtx = {
 // Mapowanie do DTO
 // ---------------------------------------------------------------------
 
-const APPOINTMENT_INCLUDE = {
-  client: {
-    select: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      phone: true,
-      anonymizedAt: true,
+const MAIN_NOTE_INCLUDE_FOR_APPOINTMENT = {
+  author: { select: { id: true, firstName: true, lastName: true } },
+  lastEditedBy: { select: { id: true, firstName: true, lastName: true } },
+} as const;
+
+/**
+ * Faza 18: `client` zawiera `mainNote` filtrowaną wg visibility dla viewera.
+ * Wszystkie operacje (list/get/create/update/cancel/complete/no-show)
+ * używają tej funkcji — viewer to actor (z `ctx`) albo zalogowany użytkownik
+ * (`{id, role}`). Wynik `mainNote` jest `null` jeśli notatka nie istnieje
+ * lub viewer jej nie widzi (visibility=EMPLOYEE i viewer ≠ autor, ≠ ADMIN).
+ */
+function buildAppointmentInclude(viewer: { id: number; role: Role }) {
+  return {
+    client: {
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        anonymizedAt: true,
+        mainNote: {
+          where: mainNoteVisibilityFilter(viewer) ?? undefined,
+          include: MAIN_NOTE_INCLUDE_FOR_APPOINTMENT,
+        },
+      },
     },
-  },
-  employee: {
-    select: { id: true, firstName: true, lastName: true, color: true },
-  },
-  services: {
-    include: { service: { select: { name: true } } },
-    orderBy: { order: 'asc' as const },
-  },
-} satisfies Prisma.AppointmentInclude;
+    employee: {
+      select: { id: true, firstName: true, lastName: true, color: true },
+    },
+    services: {
+      include: { service: { select: { name: true } } },
+      orderBy: { order: 'asc' as const },
+    },
+  } satisfies Prisma.AppointmentInclude;
+}
 
 type AppointmentRowFull = Prisma.AppointmentGetPayload<{
-  include: typeof APPOINTMENT_INCLUDE;
+  include: ReturnType<typeof buildAppointmentInclude>;
 }>;
 
 function buildDiscountSummary(r: AppointmentRowFull): AppointmentDiscount {
@@ -113,6 +135,7 @@ function toItem(r: AppointmentRowFull): AppointmentItem {
       lastName: r.client.lastName,
       phone: r.client.phone,
       anonymizedAt: r.client.anonymizedAt?.toISOString() ?? null,
+      mainNote: r.client.mainNote ? toMainNotePreview(r.client.mainNote) : null,
     },
     employee: {
       id: r.employee.id,
@@ -425,7 +448,7 @@ export async function list(
 
   const rows = await prisma.appointment.findMany({
     where,
-    include: APPOINTMENT_INCLUDE,
+    include: buildAppointmentInclude(viewer),
     orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
   });
 
@@ -435,7 +458,7 @@ export async function list(
 export async function get(id: number, viewer: { id: number; role: Role }): Promise<AppointmentItem> {
   const row = await prisma.appointment.findUnique({
     where: { id },
-    include: APPOINTMENT_INCLUDE,
+    include: buildAppointmentInclude(viewer),
   });
   if (!row) throw new NotFoundError('Wizyta nie istnieje.');
   if (viewer.role === 'EMPLOYEE' && row.employeeId !== viewer.id) {
@@ -535,7 +558,7 @@ export async function create(
           })),
         },
       },
-      include: APPOINTMENT_INCLUDE,
+      include: buildAppointmentInclude({ id: ctx.actorId, role: ctx.actorRole }),
     });
   });
 
@@ -695,7 +718,7 @@ export async function update(
     return tx.appointment.update({
       where: { id },
       data,
-      include: APPOINTMENT_INCLUDE,
+      include: buildAppointmentInclude({ id: ctx.actorId, role: ctx.actorRole }),
     });
   });
 
@@ -739,7 +762,7 @@ export async function cancel(
       cancelledAt: new Date(),
       cancelledReason: reason ?? null,
     },
-    include: APPOINTMENT_INCLUDE,
+    include: buildAppointmentInclude({ id: ctx.actorId, role: ctx.actorRole }),
   });
 
   await audit({
@@ -780,7 +803,7 @@ export async function complete(id: number, ctx: ActorCtx): Promise<AppointmentIt
     const upd = await tx.appointment.update({
       where: { id },
       data: { status: 'COMPLETED' },
-      include: APPOINTMENT_INCLUDE,
+      include: buildAppointmentInclude({ id: ctx.actorId, role: ctx.actorRole }),
     });
     await recordCompletedVisit(tx, {
       clientId: upd.clientId,
@@ -817,7 +840,7 @@ export async function markNoShow(id: number, ctx: ActorCtx): Promise<Appointment
   const updated = await prisma.appointment.update({
     where: { id },
     data: { status: 'NO_SHOW' },
-    include: APPOINTMENT_INCLUDE,
+    include: buildAppointmentInclude({ id: ctx.actorId, role: ctx.actorRole }),
   });
 
   await audit({

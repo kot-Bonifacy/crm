@@ -9,6 +9,7 @@ import type {
   UserDirectoryItem,
 } from '@crm/shared';
 import { useAuth } from '../auth/AuthContext';
+import { useClientMainNote } from '../clients/mainNoteApi';
 import { useLoyaltyCard } from '../loyalty/api';
 import { useServicesList } from '../services/api';
 import {
@@ -73,6 +74,10 @@ function initialFormFromAppointment(a: AppointmentItem): FormState {
       locale: 'PL',
       anonymizedAt: a.client.anonymizedAt,
       appointmentsCount: 0,
+      // Faza 18: pole `mainNote` w ClientListItem jest wymagane przez typ —
+      // ale realny podgląd notatki w modalu wyciągamy dedykowanym hookiem
+      // useClientMainNote (zawsze aktualny). Placeholder NULL.
+      mainNote: null,
       createdAt: '',
       updatedAt: '',
     },
@@ -148,6 +153,12 @@ export function AppointmentModal({ initial, onClose, employees }: Props): ReactN
       saved,
     };
   }, [loyaltyCard, totals.price]);
+
+  // Faza 18: główna notatka klienta — odświeżana automatycznie po zmianie
+  // klienta. Pobranie respektuje visibility (backend zwraca null gdy viewer
+  // nie widzi notatki prywatnej).
+  const mainNoteQuery = useClientMainNote(form.client?.id ?? null);
+  const clientMainNote = mainNoteQuery.data ?? null;
 
   const create = useAppointmentCreate();
   const update = useAppointmentUpdate(apt?.id ?? 0);
@@ -284,6 +295,10 @@ export function AppointmentModal({ initial, onClose, employees }: Props): ReactN
             ✕
           </button>
         </div>
+
+        {clientMainNote && form.client && (
+          <MainNoteBanner note={clientMainNote} clientId={form.client.id} />
+        )}
 
         <div className="space-y-4 p-4">
           {/* Klient */}
@@ -540,6 +555,63 @@ export function AppointmentModal({ initial, onClose, employees }: Props): ReactN
             )}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Sticky banner z główną notatką klienta w modalu wizyty (Faza 18).
+ * Read-only — edycja w karcie klienta (otwiera w nowej karcie, żeby nie
+ * zgubić rozpoczętej wizyty). Pełna treść z `whitespace-pre-wrap` —
+ * mainNote.body, nie preview (banner i tak ma `max-h-32 overflow-auto`).
+ */
+function MainNoteBanner({
+  note,
+  clientId,
+}: {
+  note: import('@crm/shared').ClientMainNote;
+  clientId: number;
+}): ReactNode {
+  const { t, i18n } = useTranslation();
+  const dateFmt = new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-GB' : 'pl-PL', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+  const editorName = `${note.lastEditedBy.firstName} ${note.lastEditedBy.lastName}`;
+  return (
+    <div className="sticky top-0 z-10 border-b border-amber-300 bg-amber-50 px-4 py-3">
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="mt-0.5 text-base">
+          📌
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-900">
+            {t('clientNote.bannerTitle')}
+            {note.visibility === 'EMPLOYEE' && (
+              <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-medium normal-case tracking-normal text-amber-900">
+                🔒 {t('clientNote.visibility.EMPLOYEE')}
+              </span>
+            )}
+          </div>
+          <p className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap text-sm text-amber-950">
+            {note.body}
+          </p>
+          <div className="mt-1 text-[11px] text-amber-800/80">
+            {t('clientNote.lastEditedBy', {
+              name: editorName,
+              date: dateFmt.format(new Date(note.lastEditedAt)),
+            })}
+          </div>
+        </div>
+        <a
+          href={`/crm/clients/${clientId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 text-xs font-medium text-amber-800 underline-offset-2 hover:underline"
+        >
+          {t('clientNote.editInProfile')}
+        </a>
       </div>
     </div>
   );

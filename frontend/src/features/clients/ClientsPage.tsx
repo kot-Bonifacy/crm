@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { extractApiError } from '../../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { ClientFormModal } from './ClientFormModal';
@@ -20,6 +20,7 @@ function useDebounced<T>(value: T, delayMs: number): T {
 
 export function ClientsPage(): ReactNode {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const canMutate = user?.role === 'ADMIN' || user?.role === 'RECEPTION';
   const isAdmin = user?.role === 'ADMIN';
@@ -122,10 +123,26 @@ export function ClientsPage(): ReactNode {
               items.map((c) => {
                 const isAnon = c.anonymizedAt !== null;
                 return (
-                  <tr key={c.id} className={isAnon ? 'bg-zinc-50/60' : ''}>
+                  <tr
+                    key={c.id}
+                    onClick={() => navigate(`/clients/${c.id}`)}
+                    className={`cursor-pointer transition-colors hover:bg-brand-50/60 ${
+                      isAnon ? 'bg-zinc-50/60' : ''
+                    }`}
+                  >
                     <td className="px-4 py-3">
+                      {c.mainNote && (
+                        <span
+                          aria-label={t('clientNote.iconLabel') ?? 'main note'}
+                          title={`${t('clientNote.bannerTitle')}: ${c.mainNote.bodyPreview}${c.mainNote.hasMore ? '…' : ''}`}
+                          className="mr-1.5 cursor-help text-amber-600"
+                        >
+                          📌
+                        </span>
+                      )}
                       <Link
                         to={`/clients/${c.id}`}
+                        onClick={(e) => e.stopPropagation()}
                         className="font-medium text-zinc-900 hover:text-brand-600"
                       >
                         {c.firstName}

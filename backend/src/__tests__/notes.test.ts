@@ -402,6 +402,47 @@ describe('clients history (Faza 8)', () => {
     expect(res.status).toBe(404);
   });
 
+  it('pracownik B widzi w historii klienta cudzą notatkę TEAM pracownika A', async () => {
+    // Scenariusz: pracownik A (employee) na swojej wizycie tworzy notatkę
+    // oznaczoną „udostępnij zespołowi" (visibility=TEAM). Pracownik B
+    // (otherEmployee) ma własną wizytę z tym samym klientem i otwiera
+    // historię klienta — powinien zobaczyć notatkę kolegi.
+    const phrase = `Team-share-${Date.now()}`;
+    const created = await request(app)
+      .post(`/api/appointments/${appointmentMineId}/notes`)
+      .set('Authorization', `Bearer ${employeeToken}`)
+      .send({ body: phrase, visibility: 'TEAM' });
+    expect(created.status).toBe(201);
+    expect(created.body.visibility).toBe('TEAM');
+    expect(created.body.author.id).toBe(employeeId);
+
+    // Pracownik B czyta historię klienta — notatka kolegi powinna być widoczna.
+    const res = await request(app)
+      .get(`/api/clients/${clientId}/history`)
+      .query({ search: phrase })
+      .set('Authorization', `Bearer ${otherEmployeeToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(1);
+    expect(res.body.items[0].id).toBe(appointmentMineId);
+    const noteBodies = (res.body.items[0].notes as Array<{ body: string }>).map(
+      (n) => n.body,
+    );
+    expect(noteBodies).toContain(phrase);
+
+    // Kontrola negatywna: gdyby ta sama notatka była EMPLOYEE-only,
+    // pracownik B by jej NIE zobaczył.
+    const privatePhrase = `Private-${Date.now()}`;
+    await request(app)
+      .post(`/api/appointments/${appointmentMineId}/notes`)
+      .set('Authorization', `Bearer ${employeeToken}`)
+      .send({ body: privatePhrase, visibility: 'EMPLOYEE' });
+    const resPrivate = await request(app)
+      .get(`/api/clients/${clientId}/history`)
+      .query({ search: privatePhrase })
+      .set('Authorization', `Bearer ${otherEmployeeToken}`);
+    expect(resPrivate.body.total).toBe(0);
+  });
+
   // Tłumimy ostrzeżenie ESLinta — zmienne fixturowe (adminId, employeeId,
   // receptionId, otherEmployeeId) wykorzystywane są w asercjach wyżej.
   it('fixtures sanity', () => {

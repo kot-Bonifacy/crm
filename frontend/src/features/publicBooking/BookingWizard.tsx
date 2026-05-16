@@ -410,7 +410,14 @@ function EmployeeCard({
     staleTime: 5 * 60_000,
   });
 
-  const items = gallery.data ?? [];
+  // Zdjęcia bez tagu usługi traktujemy jak „ogólne / profilowe" (np. portret pracownika)
+  // i przesuwamy na początek — żeby klient w pierwszej kolejności zobaczył twarz pracownika,
+  // a dopiero potem realizacje konkretnych usług. Stable sort zachowuje resztę kolejności.
+  const items = (gallery.data ?? []).slice().sort((a, b) => {
+    const aProfile = a.service ? 1 : 0;
+    const bProfile = b.service ? 1 : 0;
+    return aProfile - bProfile;
+  });
   const previewCount = 3;
   const visible = items.slice(0, previewCount);
   const more = Math.max(0, items.length - previewCount);
@@ -422,28 +429,34 @@ function EmployeeCard({
 
   return (
     <div
-      className={`w-full rounded-lg p-4 transition ${
+      className={`group w-full rounded-lg p-4 transition ${
         checked ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-1 ring-zinc-200'
       }`}
     >
       <button
         type="button"
         onClick={onPick}
-        className={`flex w-full items-start gap-3 text-left ${
-          checked ? '' : 'hover:bg-zinc-50/50'
-        }`}
+        className="flex w-full cursor-pointer items-start gap-3 text-left"
       >
         <span
-          className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-medium text-white"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-medium text-white transition group-hover:scale-110 group-hover:ring-2 group-hover:ring-brand-400 group-hover:ring-offset-2"
           style={{ backgroundColor: isAny ? '#a3a3a3' : (employee?.color ?? '#ec4899') }}
         >
           {isAny ? '?' : `${employee!.firstName[0] ?? ''}${employee!.lastName[0] ?? ''}`}
         </span>
         <div className="flex-1">
-          <div className="font-medium text-zinc-900">
+          <div
+            className={`font-medium text-zinc-900 transition ${
+              checked ? '' : 'group-hover:font-semibold group-hover:text-brand-700'
+            }`}
+          >
             {isAny ? t('publicBooking.employee.any') : `${employee!.firstName} ${employee!.lastName}`}
           </div>
-          <div className="text-sm text-zinc-500">
+          <div
+            className={`text-sm text-zinc-500 transition ${
+              checked ? '' : 'group-hover:text-brand-600'
+            }`}
+          >
             {isAny ? t('publicBooking.employee.anyHint') : (employee?.bio ?? '')}
           </div>
         </div>

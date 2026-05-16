@@ -3,12 +3,14 @@ import {
   ClientCreateSchema,
   ClientHistoryQuerySchema,
   ClientListQuerySchema,
+  ClientMainNoteUpsertSchema,
   ClientUpdateSchema,
 } from '@crm/shared';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import * as controller from './controller.js';
+import * as mainNoteController from '../clientNotes/controller.js';
 
 export const clientsRouter: Router = Router();
 
@@ -50,6 +52,18 @@ clientsRouter.patch(
   validate(ClientUpdateSchema),
   wrap(controller.patchUpdate),
 );
+
+// Faza 18 — Główna notatka klienta (jedna na klienta, 1:1).
+// Każdy zalogowany może czytać/upsertować/usuwać zgodnie z RBAC w service.ts
+// (visibility=EMPLOYEE → tylko autor + ADMIN; visibility=TEAM → wszyscy edytują;
+// DELETE → autor + ADMIN).
+clientsRouter.get('/:id/main-note', wrap(mainNoteController.getOne));
+clientsRouter.put(
+  '/:id/main-note',
+  validate(ClientMainNoteUpsertSchema),
+  wrap(mainNoteController.putUpsert),
+);
+clientsRouter.delete('/:id/main-note', wrap(mainNoteController.deleteOne));
 
 // RODO — wyłącznie ADMIN.
 clientsRouter.post(

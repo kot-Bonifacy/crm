@@ -26,12 +26,17 @@ function parseId(req: Request): number {
 }
 
 export async function getList(req: Request, res: Response<ClientListResponse>): Promise<void> {
-  const result = await service.list(req.query as unknown as ClientListQuery);
+  if (!req.user) throw new UnauthorizedError();
+  const result = await service.list(req.query as unknown as ClientListQuery, {
+    id: req.user.id,
+    role: req.user.role,
+  });
   res.json(result);
 }
 
 export async function getOne(req: Request, res: Response<ClientDetail>): Promise<void> {
-  const client = await service.get(parseId(req));
+  if (!req.user) throw new UnauthorizedError();
+  const client = await service.get(parseId(req), { id: req.user.id, role: req.user.role });
   res.json(client);
 }
 

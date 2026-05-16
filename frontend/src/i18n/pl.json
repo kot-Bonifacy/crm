@@ -138,8 +138,6 @@
       "phone": "Telefon",
       "phoneHint": "Numer polski można podać bez prefiksu (np. 512 345 678).",
       "email": "E-mail",
-      "notes": "Notatki recepcji",
-      "notesPlaceholder": "Preferencje, alergie, uwagi (widoczne dla zespołu).",
       "rodoConsent": "Zgoda RODO zebrana",
       "rodoConsentHint": "Zaznacz jeśli klient zaakceptował przetwarzanie danych (np. ustnie lub na papierze).",
       "marketingConsent": "Zgoda marketingowa",
@@ -360,6 +358,28 @@
     "errors": {
       "bodyRequired": "Treść notatki nie może być pusta."
     }
+  },
+  "clientNote": {
+    "sectionTitle": "Główna notatka o kliencie",
+    "sectionSubtitle": "Widoczna przy każdej obsłudze klienta (modal wizyty, lista, kalendarz).",
+    "bannerTitle": "Notatka o kliencie",
+    "iconLabel": "Klient ma główną notatkę",
+    "add": "Dodaj notatkę",
+    "empty": "Brak głównej notatki — kliknij \"Dodaj notatkę\", aby zapisać preferencje, alergie lub uwagi widoczne dla zespołu.",
+    "placeholder": "Preferencje, alergie, kontekst rodzinny, historie — wszystko co warto pamiętać przy kolejnej wizycie.",
+    "visibilityLabel": "Widoczność",
+    "visibility": {
+      "EMPLOYEE": "Prywatna",
+      "TEAM": "Zespołowa",
+      "teamHint": "Widzą wszyscy zalogowani; każdy może edytować.",
+      "employeeHint": "Widzisz tylko Ty i administrator; nie pojawi się innym pracownikom obsługującym tego klienta."
+    },
+    "visibilityEmployeeHint": "Notatka prywatna — widoczna tylko dla autora i administratora.",
+    "privateWarning": "Notatka prywatna NIE pojawi się innym pracownikom przy obsłudze tego klienta. Wybierz \"Zespołowa\", jeśli ma być widoczna dla wszystkich.",
+    "lastEditedBy": "Ostatnio edytowane przez {{name}} · {{date}}",
+    "authoredBy": "Autor: {{name}}",
+    "editInProfile": "Edytuj w karcie klienta ↗",
+    "deleteConfirm": "Usunąć główną notatkę klienta? Operacja jest nieodwracalna."
   },
   "history": {
     "searchPlaceholder": "Szukaj w treści notatek…",

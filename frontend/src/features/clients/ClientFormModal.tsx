@@ -23,7 +23,6 @@ type Form = {
   lastName: string;
   phone: string;
   email: string;
-  notes: string;
   marketingConsent: boolean;
   rodoConsent: boolean;
   locale: Locale;
@@ -34,7 +33,6 @@ const EMPTY: Form = {
   lastName: '',
   phone: '',
   email: '',
-  notes: '',
   marketingConsent: false,
   rodoConsent: false,
   locale: 'PL',
@@ -46,7 +44,6 @@ function fromClient(c: ClientDetail): Form {
     lastName: c.lastName ?? '',
     phone: c.phone,
     email: c.email ?? '',
-    notes: c.notes ?? '',
     marketingConsent: c.marketingConsent,
     rodoConsent: c.rodoConsent,
     locale: c.locale,
@@ -79,7 +76,6 @@ export function ClientFormModal({ open, client, onClose, onCreated }: Props): Re
       lastName: form.lastName.trim() === '' ? null : form.lastName,
       phone: form.phone,
       email: form.email.trim() === '' ? null : form.email,
-      notes: form.notes.trim() === '' ? null : form.notes,
       marketingConsent: form.marketingConsent,
       rodoConsent: form.rodoConsent,
       locale: form.locale,
@@ -94,8 +90,7 @@ export function ClientFormModal({ open, client, onClose, onCreated }: Props): Re
           path === 'firstName' ||
           path === 'lastName' ||
           path === 'phone' ||
-          path === 'email' ||
-          path === 'notes'
+          path === 'email'
         ) {
           fld[path] = issue.message;
         }
@@ -201,16 +196,6 @@ export function ClientFormModal({ open, client, onClose, onCreated }: Props): Re
               <option value="PL">{t('clients.form.localeOptionPl')}</option>
               <option value="EN">{t('clients.form.localeOptionEn')}</option>
             </select>
-          </Field>
-
-          <Field label={t('clients.form.notes')} error={errors.notes}>
-            <textarea
-              value={form.notes}
-              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-              rows={3}
-              className="input resize-none"
-              placeholder={t('clients.form.notesPlaceholder')}
-            />
           </Field>
 
           <div className="space-y-2 rounded-lg border border-zinc-200 p-3">

@@ -285,6 +285,7 @@ async function main() {
   await prisma.appointmentService.deleteMany();
   await prisma.appointment.deleteMany();
   await prisma.loyaltyCard.deleteMany();
+  await prisma.clientMainNote.deleteMany();
   await prisma.client.deleteMany();
   await prisma.commissionRule.deleteMany();
   await prisma.galleryItem.deleteMany();

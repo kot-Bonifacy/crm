@@ -335,7 +335,6 @@ export const ClientCreateSchema = z.object({
   lastName: z.string().trim().max(80).nullable().optional(),
   phone: phoneInputSchema,
   email: emailOptionalSchema,
-  notes: z.string().trim().max(2000).nullable().optional(),
   marketingConsent: z.boolean().optional().default(false),
   rodoConsent: z.boolean().optional().default(false),
   /**
@@ -354,7 +353,6 @@ export const ClientUpdateSchema = z
     lastName: z.string().trim().max(80).nullable().optional(),
     phone: phoneInputSchema.optional(),
     email: emailOptionalSchema,
-    notes: z.string().trim().max(2000).nullable().optional(),
     marketingConsent: z.boolean().optional(),
     rodoConsent: z.boolean().optional(),
     locale: LocaleSchema.optional(),
@@ -381,6 +379,12 @@ export type ClientListItem = {
   locale: Locale;
   anonymizedAt: string | null;
   appointmentsCount: number;
+  /**
+   * Faza 18: skrócony podgląd głównej notatki klienta — tylko jeśli viewer
+   * ma uprawnienia do jej zobaczenia (visibility=TEAM lub viewer = autor
+   * lub ADMIN). NULL gdy notatki nie ma lub viewer jej nie widzi.
+   */
+  mainNote: ClientMainNotePreview | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -391,12 +395,17 @@ export type ClientDetail = {
   lastName: string | null;
   phone: string;
   email: string | null;
-  notes: string | null;
   marketingConsent: boolean;
   rodoConsent: boolean;
   rodoConsentAt: string | null;
   locale: Locale;
   anonymizedAt: string | null;
+  /**
+   * Faza 18: pełna główna notatka klienta — widoczna gdy viewer ma uprawnienia
+   * (visibility=TEAM lub viewer = autor lub ADMIN). NULL gdy nie istnieje
+   * lub viewer jej nie widzi.
+   */
+  mainNote: ClientMainNote | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -691,6 +700,12 @@ export type AppointmentClientSummary = {
   lastName: string | null;
   phone: string;
   anonymizedAt: string | null;
+  /**
+   * Faza 18: podgląd głównej notatki klienta widocznej dla viewera. NULL
+   * gdy notatki nie ma lub viewer jej nie widzi (visibility=EMPLOYEE
+   * i viewer ≠ autor, ≠ ADMIN).
+   */
+  mainNote: ClientMainNotePreview | null;
 };
 
 export type AppointmentEmployeeSummary = {
@@ -980,7 +995,13 @@ export type PublicBookingCreatedResponse = {
   totalPrice: string;
   totalDuration: number;
   employee: { id: number; firstName: string; lastName: string };
-  services: Array<{ id: number; name: string; durationMinutes: number; price: string }>;
+  services: Array<{
+    id: number;
+    serviceId: number;
+    name: string;
+    durationMinutes: number;
+    price: string;
+  }>;
 };
 
 /**
@@ -1003,7 +1024,13 @@ export type PublicBookingDetail = {
   totalDuration: number;
   employee: { id: number; firstName: string; lastName: string };
   client: { firstName: string; lastName: string | null; phone: string };
-  services: Array<{ id: number; name: string; durationMinutes: number; price: string }>;
+  services: Array<{
+    id: number;
+    serviceId: number;
+    name: string;
+    durationMinutes: number;
+    price: string;
+  }>;
 };
 
 /** POST /public/bookings/:cancelToken/cancel — bez body. */
@@ -1543,3 +1570,86 @@ export type GalleryItemDto = {
 
 /** Limit liczby zdjęć per pracownik (decyzja Fazy 16, 20). */
 export const GALLERY_LIMIT_PER_USER = 20;
+
+// ---------------------------------------------------------------------
+// Faza 18 — Główna notatka klienta (jedna na klienta, widoczna przy
+// każdej obsłudze klienta: modal wizyty, kafelek w kalendarzu, lista
+// klientów, karta klienta).
+// ---------------------------------------------------------------------
+
+/**
+ * Maks. długość treści głównej notatki klienta. Większa niż w notatkach
+ * wizyt (Note: 5000) bo ta jest "katalogowa" — preferencje, alergie,
+ * historie, kontekst — i siedzi tam długo. 4000 znaków to ok. 2-3 ekrany
+ * tekstu, wystarczająco.
+ */
+export const CLIENT_MAIN_NOTE_MAX_LENGTH = 4000;
+
+/**
+ * Długość fragmentu pokazywanego w listach (`ClientListItem.mainNote`,
+ * `AppointmentClientSummary.mainNote`, tooltipy w kalendarzu). Backend
+ * zwraca podgląd bez dopisanego "…" — UI sam dorzuca jeśli
+ * `bodyPreview.length < fullBody.length`.
+ */
+export const CLIENT_MAIN_NOTE_PREVIEW_LENGTH = 120;
+
+/**
+ * PUT /api/clients/:id/main-note — upsert (jednocześnie create i update).
+ * `visibility` opcjonalne — przy create default TEAM (decyzja Fazy 18:
+ * standardowy use-case to "wszyscy obsługujący widzą"); przy update brak
+ * pola nie zmienia widoczności.
+ *
+ * `body` pusty po trim → odrzucamy (do zerowania używaj DELETE).
+ */
+export const ClientMainNoteUpsertSchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Treść notatki jest wymagana.')
+    .max(
+      CLIENT_MAIN_NOTE_MAX_LENGTH,
+      `Notatka może mieć najwyżej ${CLIENT_MAIN_NOTE_MAX_LENGTH} znaków.`,
+    ),
+  visibility: NoteVisibilitySchema.optional(),
+});
+export type ClientMainNoteUpsertRequest = z.infer<typeof ClientMainNoteUpsertSchema>;
+
+export type ClientMainNoteUserSummary = {
+  id: number;
+  firstName: string;
+  lastName: string;
+};
+
+/**
+ * Pełen DTO głównej notatki klienta. Pola `author` i `lastEditedBy` osobno,
+ * bo "kto pierwszy zapisał" i "kto ostatnio modyfikował" mogą być różnymi
+ * osobami (a UI pokazuje to drugie najczęściej).
+ *
+ * `clientId` jest UNIQUE w bazie — 1:1 z klientem.
+ */
+export type ClientMainNote = {
+  id: number;
+  clientId: number;
+  body: string;
+  visibility: NoteVisibility;
+  author: ClientMainNoteUserSummary;
+  lastEditedBy: ClientMainNoteUserSummary;
+  lastEditedAt: string; // ISO
+  createdAt: string; // ISO
+  updatedAt: string; // ISO
+};
+
+/**
+ * Lekki podgląd głównej notatki — używany w listach (kalendarz, lista
+ * klientów, summary klienta na wizycie). `bodyPreview` skrócone do
+ * `CLIENT_MAIN_NOTE_PREVIEW_LENGTH` znaków (backend tnie po słowach jeśli
+ * możliwe, inaczej hard cut). `hasMore=true` gdy podgląd jest krótszy niż
+ * pełna treść — UI dorzuca "…".
+ */
+export type ClientMainNotePreview = {
+  bodyPreview: string;
+  hasMore: boolean;
+  visibility: NoteVisibility;
+  lastEditedBy: ClientMainNoteUserSummary;
+  lastEditedAt: string; // ISO
+};

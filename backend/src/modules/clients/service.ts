@@ -23,6 +23,12 @@ import { ConflictError, NotFoundError } from '../../utils/errors.js';
 import { normalizePhoneE164 } from '../../utils/phone.js';
 import { buildClientSearchKey } from '../../utils/searchKey.js';
 import { noteVisibilityFilter } from '../notes/service.js';
+import {
+  mainNoteVisibilityFilter,
+  toMainNote,
+  toMainNotePreview,
+  type ClientMainNoteRow,
+} from '../clientNotes/service.js';
 
 type ActorCtx = {
   actorId: number;
@@ -36,7 +42,6 @@ type ClientRow = {
   lastName: string | null;
   phone: string;
   email: string | null;
-  notes: string | null;
   marketingConsent: boolean;
   rodoConsent: boolean;
   rodoConsentAt: Date | null;
@@ -46,7 +51,11 @@ type ClientRow = {
   updatedAt: Date;
 };
 
-function toListItem(c: ClientRow, appointmentsCount: number): ClientListItem {
+function toListItem(
+  c: ClientRow,
+  appointmentsCount: number,
+  mainNote: ClientMainNoteRow | null,
+): ClientListItem {
   return {
     id: c.id,
     firstName: c.firstName,
@@ -58,30 +67,39 @@ function toListItem(c: ClientRow, appointmentsCount: number): ClientListItem {
     locale: LocaleSchema.parse(c.locale),
     anonymizedAt: c.anonymizedAt?.toISOString() ?? null,
     appointmentsCount,
+    mainNote: mainNote ? toMainNotePreview(mainNote) : null,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   };
 }
 
-function toDetail(c: ClientRow): ClientDetail {
+function toDetail(c: ClientRow, mainNote: ClientMainNoteRow | null): ClientDetail {
   return {
     id: c.id,
     firstName: c.firstName,
     lastName: c.lastName,
     phone: c.phone,
     email: c.email,
-    notes: c.notes,
     marketingConsent: c.marketingConsent,
     rodoConsent: c.rodoConsent,
     rodoConsentAt: c.rodoConsentAt?.toISOString() ?? null,
     locale: LocaleSchema.parse(c.locale),
     anonymizedAt: c.anonymizedAt?.toISOString() ?? null,
+    mainNote: mainNote ? toMainNote(mainNote) : null,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   };
 }
 
-export async function list(query: ClientListQuery): Promise<ClientListResponse> {
+const MAIN_NOTE_INCLUDE = {
+  author: { select: { id: true, firstName: true, lastName: true } },
+  lastEditedBy: { select: { id: true, firstName: true, lastName: true } },
+} as const;
+
+export async function list(
+  query: ClientListQuery,
+  viewer: { id: number; role: Role },
+): Promise<ClientListResponse> {
   const where: Prisma.ClientWhereInput = {};
 
   if (query.includeAnonymized !== 'true') {
@@ -102,11 +120,21 @@ export async function list(query: ClientListQuery): Promise<ClientListResponse> 
     if (orClauses.length > 0) where.OR = orClauses;
   }
 
+  // Faza 18: dołączamy mainNote filtrując wg widoczności dla viewera.
+  // Notatki niedostępne dla viewera nie są pobierane (na poziomie SQL).
+  const mainNoteFilter = mainNoteVisibilityFilter(viewer);
+
   const [total, rows] = await prisma.$transaction([
     prisma.client.count({ where }),
     prisma.client.findMany({
       where,
-      include: { _count: { select: { appointments: true } } },
+      include: {
+        _count: { select: { appointments: true } },
+        mainNote: {
+          where: mainNoteFilter ?? undefined,
+          include: MAIN_NOTE_INCLUDE,
+        },
+      },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
@@ -114,17 +142,29 @@ export async function list(query: ClientListQuery): Promise<ClientListResponse> 
   ]);
 
   return {
-    items: rows.map((r) => toListItem(r, r._count.appointments)),
+    items: rows.map((r) => toListItem(r, r._count.appointments, r.mainNote)),
     total,
     page: query.page,
     pageSize: query.pageSize,
   };
 }
 
-export async function get(id: number): Promise<ClientDetail> {
-  const row = await prisma.client.findUnique({ where: { id } });
+export async function get(
+  id: number,
+  viewer: { id: number; role: Role },
+): Promise<ClientDetail> {
+  const mainNoteFilter = mainNoteVisibilityFilter(viewer);
+  const row = await prisma.client.findUnique({
+    where: { id },
+    include: {
+      mainNote: {
+        where: mainNoteFilter ?? undefined,
+        include: MAIN_NOTE_INCLUDE,
+      },
+    },
+  });
   if (!row) throw new NotFoundError('Klient nie istnieje.');
-  return toDetail(row);
+  return toDetail(row, row.mainNote);
 }
 
 export async function create(input: ClientCreateRequest, ctx: ActorCtx): Promise<ClientDetail> {
@@ -142,7 +182,6 @@ export async function create(input: ClientCreateRequest, ctx: ActorCtx): Promise
       lastName: input.lastName ?? null,
       phone,
       email: input.email ?? null,
-      notes: input.notes ?? null,
       marketingConsent: input.marketingConsent ?? false,
       rodoConsent: input.rodoConsent ?? false,
       rodoConsentAt: input.rodoConsent ? now : null,
@@ -166,7 +205,8 @@ export async function create(input: ClientCreateRequest, ctx: ActorCtx): Promise
     metadata: { phone: row.phone, hasEmail: row.email !== null, rodo: row.rodoConsent },
   });
 
-  return toDetail(row);
+  // Świeży klient — notatki głównej jeszcze nie ma.
+  return toDetail(row, null);
 }
 
 export async function update(
@@ -184,7 +224,6 @@ export async function update(
   if (input.firstName !== undefined) data.firstName = input.firstName;
   if (input.lastName !== undefined) data.lastName = input.lastName ?? null;
   if (input.email !== undefined) data.email = input.email ?? null;
-  if (input.notes !== undefined) data.notes = input.notes ?? null;
   if (input.marketingConsent !== undefined) data.marketingConsent = input.marketingConsent;
   if (input.locale !== undefined) data.locale = input.locale;
 
@@ -225,7 +264,16 @@ export async function update(
     });
   }
 
-  const row = await prisma.client.update({ where: { id }, data });
+  const row = await prisma.client.update({
+    where: { id },
+    data,
+    include: {
+      mainNote: {
+        where: mainNoteVisibilityFilter({ id: ctx.actorId, role: ctx.actorRole }) ?? undefined,
+        include: MAIN_NOTE_INCLUDE,
+      },
+    },
+  });
 
   await audit({
     userId: ctx.actorId,
@@ -236,33 +284,42 @@ export async function update(
     metadata: { fields: Object.keys(data) },
   });
 
-  return toDetail(row);
+  return toDetail(row, row.mainNote);
 }
 
 /**
  * RODO — prawo do bycia zapomnianym (art. 17). Anonimizujemy dane osobowe,
  * zachowując rekord (oraz powiązane wizyty) na potrzeby księgowości / prowizji.
+ * Faza 18: główna notatka klienta zawiera dane osobowe (preferencje, alergie,
+ * historie) — kasujemy ją razem z anonimizacją.
  */
 export async function anonymize(id: number, ctx: ActorCtx): Promise<ClientDetail> {
   const current = await prisma.client.findUnique({ where: { id } });
   if (!current) throw new NotFoundError('Klient nie istnieje.');
-  if (current.anonymizedAt) return toDetail(current);
+  if (current.anonymizedAt) {
+    // Idempotentne — nic do roboty, ale wciąż musimy zwrócić DTO z aktualnym
+    // (już pustym) mainNote.
+    return get(id, { id: ctx.actorId, role: ctx.actorRole });
+  }
 
   const now = new Date();
-  const row = await prisma.client.update({
-    where: { id },
-    data: {
-      firstName: 'ANONIM',
-      lastName: null,
-      // phone musi pozostać unikalny — generujemy placeholder.
-      phone: `ANON_${id}_${now.getTime()}`,
-      email: null,
-      notes: null,
-      marketingConsent: false,
-      // rodoConsent pozostaje (był zebrany), rodoConsentAt też dla historii.
-      anonymizedAt: now,
-      searchKey: 'anonim',
-    },
+  const row = await prisma.$transaction(async (tx) => {
+    // Notatka główna zawiera dane osobowe → RODO wymaga usunięcia.
+    await tx.clientMainNote.deleteMany({ where: { clientId: id } });
+    return tx.client.update({
+      where: { id },
+      data: {
+        firstName: 'ANONIM',
+        lastName: null,
+        // phone musi pozostać unikalny — generujemy placeholder.
+        phone: `ANON_${id}_${now.getTime()}`,
+        email: null,
+        marketingConsent: false,
+        // rodoConsent pozostaje (był zebrany), rodoConsentAt też dla historii.
+        anonymizedAt: now,
+        searchKey: 'anonim',
+      },
+    });
   });
 
   await audit({
@@ -273,7 +330,7 @@ export async function anonymize(id: number, ctx: ActorCtx): Promise<ClientDetail
     ip: ctx.ip,
   });
 
-  return toDetail(row);
+  return toDetail(row, null);
 }
 
 /**
@@ -382,6 +439,7 @@ export async function exportData(id: number, ctx: ActorCtx): Promise<ClientExpor
   const row = await prisma.client.findUnique({
     where: { id },
     include: {
+      mainNote: { include: MAIN_NOTE_INCLUDE },
       appointments: {
         include: {
           services: { include: { service: { select: { name: true } } } },
@@ -401,7 +459,8 @@ export async function exportData(id: number, ctx: ActorCtx): Promise<ClientExpor
   });
 
   return {
-    client: toDetail(row),
+    // Eksport robi wyłącznie ADMIN (RBAC routes.ts) — widzi pełną notatkę.
+    client: toDetail(row, row.mainNote),
     appointments: row.appointments.map((a) => ({
       id: a.id,
       startAt: a.startAt.toISOString(),
