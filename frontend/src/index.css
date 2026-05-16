@@ -27,3 +27,43 @@
     @apply rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm text-zinc-700 transition hover:bg-zinc-50;
   }
 }
+
+/* react-day-picker — responsywne skalowanie komórek kalendarza
+   (większy popover na wyższych rozdzielczościach dla słabowidzących).
+   Klasa stosowana w `frontend/src/features/publicBooking/ReschedulePage.tsx`. */
+.rdp-large {
+  --rdp-accent-color: theme('colors.brand.600');
+  --rdp-accent-background-color: theme('colors.brand.50');
+  --rdp-day-height: 48px;
+  --rdp-day-width: 48px;
+  --rdp-day_button-height: 44px;
+  --rdp-day_button-width: 44px;
+  --rdp-nav_button-height: 2.5rem;
+  --rdp-nav_button-width: 2.5rem;
+  --rdp-nav-height: 3rem;
+  font-size: 1rem;
+}
+@media (min-width: 1024px) {
+  .rdp-large {
+    --rdp-day-height: 60px;
+    --rdp-day-width: 60px;
+    --rdp-day_button-height: 56px;
+    --rdp-day_button-width: 56px;
+    --rdp-nav_button-height: 2.75rem;
+    --rdp-nav_button-width: 2.75rem;
+    --rdp-nav-height: 3.25rem;
+    font-size: 1.125rem;
+  }
+}
+@media (min-width: 1536px) {
+  .rdp-large {
+    --rdp-day-height: 72px;
+    --rdp-day-width: 72px;
+    --rdp-day_button-height: 68px;
+    --rdp-day_button-width: 68px;
+    --rdp-nav_button-height: 3rem;
+    --rdp-nav_button-width: 3rem;
+    --rdp-nav-height: 3.5rem;
+    font-size: 1.25rem;
+  }
+}

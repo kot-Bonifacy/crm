@@ -1,7 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { DayPicker } from 'react-day-picker';
+import { enUS, pl } from 'date-fns/locale';
+import 'react-day-picker/style.css';
 import type { PublicAvailabilityResponse } from '@crm/shared';
 import { PublicLayout } from './PublicLayout';
 import {
@@ -11,13 +14,24 @@ import {
   rescheduleByToken,
 } from './api';
 
-function todayISO(): string {
-  const d = new Date();
+function toLocalISODate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
+
+function todayISO(): string {
+  return toLocalISODate(new Date());
+}
+
+function parseLocalDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map((n) => Number.parseInt(n, 10));
+  return new Date(y, (m ?? 1) - 1, d ?? 1);
+}
+
+/** Horyzont rezerwacji (sekcja 16 CLAUDE.md — default 60 dni). */
+const MAX_BOOKING_HORIZON_DAYS = 60;
 
 function formatDateTime(iso: string, locale: string): string {
   return new Date(iso).toLocaleString(locale, {
@@ -56,25 +70,33 @@ export function ReschedulePage() {
 
   const [date, setDate] = useState<string>(todayISO());
   const [done, setDone] = useState(false);
-  const dateInputRef = useRef<HTMLInputElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
-  const openDatePicker = () => {
-    const el = dateInputRef.current;
-    if (!el) return;
-    // showPicker() jest dostępne w Chrome 99+/Firefox 101+/Safari 16+ i
-    // wymaga gestu użytkownika (onClick je spełnia). Fallback: focus + click.
-    const anyEl = el as HTMLInputElement & { showPicker?: () => void };
-    if (typeof anyEl.showPicker === 'function') {
-      try {
-        anyEl.showPicker();
-        return;
-      } catch {
-        // niektóre przeglądarki rzucają gdy input ukryty — fallback niżej.
+  // Klik poza popoverem zamyka kalendarz; Escape też.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    function onPointerDown(ev: PointerEvent) {
+      if (!popoverRef.current) return;
+      if (!popoverRef.current.contains(ev.target as Node)) {
+        setPickerOpen(false);
       }
     }
-    el.focus();
-    el.click();
-  };
+    function onKey(ev: KeyboardEvent) {
+      if (ev.key === 'Escape') setPickerOpen(false);
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [pickerOpen]);
+
+  const todayLocal = parseLocalDate(todayISO());
+  const horizonEnd = new Date(todayLocal);
+  horizonEnd.setDate(horizonEnd.getDate() + MAX_BOOKING_HORIZON_DAYS);
+  const dpLocale = i18n.language.startsWith('pl') ? pl : enUS;
 
   const booking = useQuery({
     queryKey: ['public', 'booking', token],
@@ -174,48 +196,64 @@ export function ReschedulePage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openDatePicker}
-          className="group relative flex w-full items-center justify-between gap-4 rounded-lg bg-white p-6 text-left ring-1 ring-zinc-200 transition hover:bg-brand-50 hover:ring-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
-        >
-          <div>
-            <span className="block text-xs font-medium uppercase tracking-wide text-zinc-500">
-              {t('publicBooking.slot.datePicker')}
-            </span>
-            <span className="mt-1 block text-xl font-semibold text-zinc-900 first-letter:uppercase">
-              {formatDateLong(date, i18n.language)}
-            </span>
-          </div>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            className="h-7 w-7 shrink-0 text-zinc-400 transition group-hover:text-brand-500"
-            aria-hidden="true"
+        <div ref={popoverRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setPickerOpen((v) => !v)}
+            aria-haspopup="dialog"
+            aria-expanded={pickerOpen}
+            className="group relative flex w-full items-center justify-between gap-4 rounded-lg bg-white p-6 text-left ring-1 ring-zinc-200 transition hover:bg-brand-50 hover:ring-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M6.75 3v2.25M17.25 3v2.25M3.75 8.25h16.5M4.5 6h15a.75.75 0 0 1 .75.75v12a1.5 1.5 0 0 1-1.5 1.5h-13.5a1.5 1.5 0 0 1-1.5-1.5v-12A.75.75 0 0 1 4.5 6Z"
-            />
-          </svg>
-          {/* Ukryty natywny input — selektor otwierany przez showPicker().
-              Brak możliwości wpisania daty ręcznie (input jest sr-only,
-              nie da się go sfokusować klawiaturą poza tym wywołaniem). */}
-          <input
-            ref={dateInputRef}
-            type="date"
-            value={date}
-            min={todayISO()}
-            onChange={(e) => setDate(e.target.value)}
-            tabIndex={-1}
-            aria-hidden="true"
-            className="sr-only"
-          />
-        </button>
+            <div>
+              <span className="block text-xs font-medium uppercase tracking-wide text-zinc-500">
+                {t('publicBooking.slot.datePicker')}
+              </span>
+              <span className="mt-1 block text-xl font-semibold text-zinc-900 first-letter:uppercase lg:text-2xl">
+                {formatDateLong(date, i18n.language)}
+              </span>
+            </div>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              className="h-7 w-7 shrink-0 text-zinc-400 transition group-hover:text-brand-500 lg:h-8 lg:w-8"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M6.75 3v2.25M17.25 3v2.25M3.75 8.25h16.5M4.5 6h15a.75.75 0 0 1 .75.75v12a1.5 1.5 0 0 1-1.5 1.5h-13.5a1.5 1.5 0 0 1-1.5-1.5v-12A.75.75 0 0 1 4.5 6Z"
+              />
+            </svg>
+          </button>
+
+          {pickerOpen ? (
+            <div
+              role="dialog"
+              aria-label={t('publicBooking.slot.datePicker') ?? ''}
+              className="absolute left-1/2 z-30 mt-2 w-max -translate-x-1/2 rounded-xl bg-white p-3 shadow-xl ring-1 ring-zinc-200 lg:p-4"
+            >
+              <DayPicker
+                className="rdp-large"
+                mode="single"
+                selected={parseLocalDate(date)}
+                month={parseLocalDate(date)}
+                onSelect={(d) => {
+                  if (!d) return;
+                  setDate(toLocalISODate(d));
+                  setPickerOpen(false);
+                }}
+                disabled={[{ before: todayLocal }, { after: horizonEnd }]}
+                locale={dpLocale}
+                showOutsideDays
+                weekStartsOn={1}
+                fixedWeeks
+              />
+            </div>
+          ) : null}
+        </div>
 
         {availability.isLoading ? <p>{t('publicBooking.loading')}</p> : null}
         {availability.error ? (
