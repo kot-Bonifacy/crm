@@ -13,6 +13,7 @@ import type {
 import { GalleryLightbox } from '../gallery/GalleryLightbox';
 import { assetUrl } from '../../lib/assetUrl';
 import { PublicLayout } from './PublicLayout';
+import { DatePickerPopover } from './DatePickerPopover';
 import {
   createBooking,
   fetchAvailability,
@@ -519,7 +520,6 @@ function StepSlot({
 }) {
   const { t, i18n } = useTranslation();
   const [date, setDate] = useState<string>(todayISO());
-  const minDate = todayISO();
 
   const { data, isLoading, error } = useQuery<PublicAvailabilityResponse>({
     queryKey: ['public', 'availability', selection.serviceIds, selection.employeeId, date],
@@ -539,18 +539,11 @@ function StepSlot({
         <p className="text-sm text-zinc-500">{t('publicBooking.slot.subtitle')}</p>
       </header>
 
-      <div className="rounded-lg bg-white p-4 ring-1 ring-zinc-200">
-        <label className="block text-sm font-medium text-zinc-700">
-          {t('publicBooking.slot.datePicker')}
-        </label>
-        <input
-          type="date"
-          value={date}
-          min={minDate}
-          onChange={(e) => setDate(e.target.value)}
-          className="mt-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500"
-        />
-      </div>
+      <DatePickerPopover
+        value={date}
+        onChange={setDate}
+        label={t('publicBooking.slot.datePicker')}
+      />
 
       {isLoading ? <p>{t('publicBooking.loading')}</p> : null}
       {error ? (
