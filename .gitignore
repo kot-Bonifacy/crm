@@ -62,3 +62,9 @@ coverage/
 
 # Vite cache
 .vite/
+
+# Wrażliwe dokumenty — nie publikujemy na GitHubie (zawierają IP serwera,
+# hasło seedu, decyzje biznesowe i pełną topologię deploya).
+CLAUDE.md
+README.md
+docs/
