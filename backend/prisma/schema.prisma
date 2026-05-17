@@ -46,6 +46,7 @@ model User {
 
   services           EmployeeService[]
   appointments       Appointment[]       @relation("EmployeeAppointments")
+  appointmentsCompleted Appointment[]    @relation("AppointmentCompletedBy")
   schedules          Schedule[]
   scheduleExceptions ScheduleException[]
   notes              Note[]
@@ -77,11 +78,6 @@ model Client {
   // tylko dla ASCII, więc dopiero wstępna normalizacja sprawia, że
   // "wojcik" znajdzie "Wójcik", a "luk" znajdzie "Łukasz".
   searchKey        String    @default("")
-
-  // Język komunikacji (Faza 10): "PL" | "EN". Ustawiany przy rezerwacji
-  // publicznej z bieżącego języka UI portalu. Wybrany szablon SMS/email
-  // (templates.ts) zależy od tej wartości.
-  locale           String    @default("PL")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -188,11 +184,20 @@ model Appointment {
   discountPercent Int @default(0)
   loyaltyTier     Int @default(0)
 
+  // Faza 19 — zatwierdzanie zaległych wizyt.
+  // `completedAt` zapisywane przy oznaczeniu COMPLETED (osobno od `updatedAt`,
+  // bo updatedAt zmienia każdy update). `completedById` to aktor klikający
+  // „Zakończ" — używany do RBAC cofania (autor + ADMIN; autor dodatkowo
+  // ograniczony oknem UNCOMPLETE_WINDOW_HOURS od `completedAt`).
+  completedAt   DateTime?
+  completedById Int?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   client        Client               @relation(fields: [clientId], references: [id])
   employee      User                 @relation("EmployeeAppointments", fields: [employeeId], references: [id])
+  completedBy   User?                @relation("AppointmentCompletedBy", fields: [completedById], references: [id])
   services      AppointmentService[]
   notes         Note[]
   notifications Notification[]

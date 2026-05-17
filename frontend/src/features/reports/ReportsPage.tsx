@@ -25,9 +25,9 @@ const PRESETS: PresetId[] = ['thisMonth', 'last7Days', 'last30Days', 'thisQuarte
 
 const CHART_COLORS = ['#7c3aed', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
 
-function formatPln(value: string, locale: string): string {
+function formatPln(value: string): string {
   const n = Number(value);
-  return new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'pl-PL', {
+  return new Intl.NumberFormat('pl-PL', {
     style: 'currency',
     currency: 'PLN',
     maximumFractionDigits: 2,
@@ -39,17 +39,16 @@ function formatPercent(value: string | null): string {
   return `${value}%`;
 }
 
-function formatShortDate(iso: string, locale: string): string {
+function formatShortDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'pl-PL', {
+  return new Intl.DateTimeFormat('pl-PL', {
     day: '2-digit',
     month: '2-digit',
   }).format(d);
 }
 
 export function ReportsPage(): ReactNode {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language === 'en' ? 'en' : 'pl';
+  const { t } = useTranslation();
 
   const [presetId, setPresetId] = useState<PresetId>('thisMonth');
   const [customRange, setCustomRange] = useState<Range>(() => presetRange('thisMonth'));
@@ -171,7 +170,7 @@ export function ReportsPage(): ReactNode {
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard
               label={t('reports.kpi.revenue')}
-              value={formatPln(revenue.data.totalRevenue, lang)}
+              value={formatPln(revenue.data.totalRevenue)}
               hint={t('reports.kpi.revenueHint')}
             />
             <KpiCard
@@ -181,7 +180,7 @@ export function ReportsPage(): ReactNode {
             />
             <KpiCard
               label={t('reports.kpi.avgValue')}
-              value={formatPln(revenue.data.averageAppointmentValue, lang)}
+              value={formatPln(revenue.data.averageAppointmentValue)}
               hint={t('reports.kpi.avgValueHint')}
             />
             <KpiCard
@@ -202,7 +201,7 @@ export function ReportsPage(): ReactNode {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
                   data={revenue.data.byDay.map((d) => ({
-                    date: formatShortDate(d.date, lang),
+                    date: formatShortDate(d.date),
                     revenue: Number(d.revenue),
                   }))}
                   margin={{ top: 10, right: 10, bottom: 10, left: 0 }}
@@ -215,7 +214,7 @@ export function ReportsPage(): ReactNode {
                   />
                   <YAxis tick={{ fontSize: 11 }} />
                   <Tooltip
-                    formatter={(v: number) => formatPln(v.toFixed(2), lang)}
+                    formatter={(v: number) => formatPln(v.toFixed(2))}
                     labelClassName="text-xs"
                   />
                   <Line
@@ -261,7 +260,7 @@ export function ReportsPage(): ReactNode {
                     width={120}
                   />
                   <Tooltip
-                    formatter={(v: number) => formatPln(v.toFixed(2), lang)}
+                    formatter={(v: number) => formatPln(v.toFixed(2))}
                   />
                   <Bar dataKey="revenue" radius={[0, 4, 4, 0]}>
                     {top.data.items.map((_, idx) => (
@@ -315,10 +314,10 @@ export function ReportsPage(): ReactNode {
                         {e.appointmentsCount}
                       </td>
                       <td className="py-2 pr-4 text-right tabular-nums">
-                        {formatPln(e.revenue, lang)}
+                        {formatPln(e.revenue)}
                       </td>
                       <td className="py-2 pr-4 text-right tabular-nums text-zinc-600">
-                        {formatPln(e.averageAppointmentValue, lang)}
+                        {formatPln(e.averageAppointmentValue)}
                       </td>
                       <td className="py-2 pr-4 text-right tabular-nums text-zinc-600">
                         {formatPercent(e.noShowRate)}{' '}

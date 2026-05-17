@@ -73,7 +73,7 @@ beforeAll(async () => {
 
   const client = await prisma.client.upsert({
     where: { phone: '+48555444333' },
-    update: { firstName: 'Reports', lastName: 'Client', anonymizedAt: null, locale: 'PL' },
+    update: { firstName: 'Reports', lastName: 'Client', anonymizedAt: null },
     create: {
       firstName: 'Reports',
       lastName: 'Client',
@@ -81,7 +81,6 @@ beforeAll(async () => {
       rodoConsent: true,
       rodoConsentAt: new Date(),
       searchKey: 'reports client',
-      locale: 'PL',
     },
   });
   clientId = client.id;

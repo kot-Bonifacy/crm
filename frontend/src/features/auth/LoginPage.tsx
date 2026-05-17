@@ -5,7 +5,6 @@ import { LoginRequestSchema } from '@crm/shared';
 import axios from 'axios';
 import { useAuth } from './AuthContext';
 import { extractApiError } from '../../lib/api';
-import { LangSwitcher } from '../../components/LangSwitcher';
 
 type FieldErrors = Partial<Record<'email' | 'password', string>>;
 
@@ -63,10 +62,6 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-brand-50 via-zinc-50 to-zinc-100 px-4 py-12">
-      <div className="absolute right-4 top-4">
-        <LangSwitcher />
-      </div>
-
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl ring-1 ring-zinc-200">
         <h1 className="text-2xl font-semibold text-zinc-900">{t('auth.login.title')}</h1>
         <p className="mt-1 text-sm text-zinc-500">{t('auth.login.subtitle')}</p>

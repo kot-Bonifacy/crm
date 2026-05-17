@@ -13,11 +13,13 @@ import { useClientMainNote } from '../clients/mainNoteApi';
 import { useLoyaltyCard } from '../loyalty/api';
 import { useServicesList } from '../services/api';
 import {
+  extractCompletionError,
   extractWarnings,
   useAppointmentCancel,
   useAppointmentComplete,
   useAppointmentCreate,
   useAppointmentNoShow,
+  useAppointmentUncomplete,
   useAppointmentUpdate,
 } from './api';
 import { ClientPicker } from './ClientPicker';
@@ -71,7 +73,6 @@ function initialFormFromAppointment(a: AppointmentItem): FormState {
       email: null,
       marketingConsent: false,
       rodoConsent: false,
-      locale: 'PL',
       anonymizedAt: a.client.anonymizedAt,
       appointmentsCount: 0,
       // Faza 18: pole `mainNote` w ClientListItem jest wymagane przez typ —
@@ -164,12 +165,37 @@ export function AppointmentModal({ initial, onClose, employees }: Props): ReactN
   const update = useAppointmentUpdate(apt?.id ?? 0);
   const cancel = useAppointmentCancel(apt?.id ?? 0);
   const complete = useAppointmentComplete(apt?.id ?? 0);
+  const uncomplete = useAppointmentUncomplete(apt?.id ?? 0);
   const noShow = useAppointmentNoShow(apt?.id ?? 0);
 
   const canEdit = !isTerminal;
   const canMarkOwnTerminal =
     apt !== null && user !== null &&
     (user.role === 'ADMIN' || user.role === 'RECEPTION' || apt.employeeId === user.id);
+
+  // Faza 19 — kontekst zatwierdzania zaległej wizyty.
+  // OVERDUE_THRESHOLD_DAYS jest dublowany z env backendu — tylko hint UI.
+  // Końcową decyzję podejmuje backend (zwróci 409 OVERDUE_COMPLETION).
+  const OVERDUE_THRESHOLD_DAYS = 30;
+  const UNCOMPLETE_WINDOW_HOURS = 24;
+  const isAdmin = user?.role === 'ADMIN';
+  const ageInDays = apt
+    ? Math.floor((Date.now() - new Date(apt.startAt).getTime()) / 86_400_000)
+    : 0;
+  const isOverdue = apt !== null && ageInDays > OVERDUE_THRESHOLD_DAYS;
+  const completedAtMs = apt?.completedAt ? new Date(apt.completedAt).getTime() : null;
+  const completedHoursAgo =
+    completedAtMs !== null ? (Date.now() - completedAtMs) / 3_600_000 : null;
+  const isAuthorOfCompletion =
+    apt !== null && user !== null && apt.completedById === user.id;
+  const canUncomplete =
+    apt !== null &&
+    apt.status === 'COMPLETED' &&
+    user !== null &&
+    (isAdmin ||
+      (isAuthorOfCompletion &&
+        completedHoursAgo !== null &&
+        completedHoursAgo <= UNCOMPLETE_WINDOW_HOURS));
 
   function patchForm<K extends keyof FormState>(key: K, value: FormState[K]): void {
     setForm((f) => ({ ...f, [key]: value }));
@@ -246,11 +272,54 @@ export function AppointmentModal({ initial, onClose, employees }: Props): ReactN
 
   async function handleComplete(): Promise<void> {
     if (!apt) return;
-    if (!window.confirm(t('appointments.complete.confirm') ?? '')) return;
+    // Faza 19 — dla wizyt >30 dni pokazujemy ostrzeżenie z liczbą dni.
+    // Klucz `complete.confirmOverdue` używa `{days}` — i18next interpoluje.
+    const confirmKey = isOverdue
+      ? 'appointments.complete.confirmOverdue'
+      : 'appointments.complete.confirm';
+    const msg = isOverdue
+      ? t(confirmKey, { days: ageInDays })
+      : t(confirmKey);
+    if (!window.confirm(msg ?? '')) return;
     try {
-      await complete.mutateAsync();
+      // ADMIN przy wizycie zaległej wysyła `force=true`; w pozostałych
+      // przypadkach pusty payload (działa tak samo jak dotąd).
+      await complete.mutateAsync(isOverdue && isAdmin ? { force: true } : undefined);
       onClose();
     } catch (err) {
+      const completionErr = extractCompletionError(err);
+      if (completionErr?.code === 'OVERDUE_COMPLETION') {
+        setError(
+          t('appointments.complete.overdueBlocked', {
+            days: completionErr.ageInDays,
+          }) ?? '',
+        );
+        return;
+      }
+      setError(extractApiError(err));
+    }
+  }
+
+  async function handleUncomplete(): Promise<void> {
+    if (!apt) return;
+    // Confirm z kwotą zwrotu z karty lojalnościowej.
+    const msg = t('appointments.uncomplete.confirm', {
+      amount: apt.totalPrice,
+    });
+    if (!window.confirm(msg ?? '')) return;
+    try {
+      await uncomplete.mutateAsync();
+      onClose();
+    } catch (err) {
+      const completionErr = extractCompletionError(err);
+      if (completionErr?.code === 'UNCOMPLETE_OUT_OF_WINDOW') {
+        setError(
+          t('appointments.uncomplete.outOfWindow', {
+            hours: completionErr.windowHours,
+          }) ?? '',
+        );
+        return;
+      }
       setError(extractApiError(err));
     }
   }
@@ -512,12 +581,26 @@ export function AppointmentModal({ initial, onClose, employees }: Props): ReactN
           <div className="flex gap-2">
             {isEdit && !isTerminal && canMarkOwnTerminal && (
               <>
+                {/* Faza 19 — dla wizyt >30 dni nie-ADMIN dostaje wyłączony przycisk
+                    z tooltipem; ADMIN dostaje warning styling + confirm w handleComplete. */}
                 <button
                   type="button"
                   onClick={() => void handleComplete()}
-                  className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
+                  disabled={isOverdue && !isAdmin}
+                  title={
+                    isOverdue && !isAdmin
+                      ? (t('appointments.complete.adminOnlyHint', { days: ageInDays }) ?? '')
+                      : undefined
+                  }
+                  className={
+                    isOverdue
+                      ? 'rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50'
+                      : 'rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100'
+                  }
                 >
-                  {t('appointments.actions.complete')}
+                  {isOverdue && isAdmin
+                    ? t('appointments.actions.forceComplete')
+                    : t('appointments.actions.complete')}
                 </button>
                 <button
                   type="button"
@@ -534,6 +617,18 @@ export function AppointmentModal({ initial, onClose, employees }: Props): ReactN
                   {t('appointments.actions.cancel')}
                 </button>
               </>
+            )}
+            {/* Faza 19 — cofnięcie statusu COMPLETED. Widoczne dla autora
+                w oknie 24h LUB dla ADMINA bez limitu. Pełny rollback karty
+                lojalnościowej leci po stronie backendu. */}
+            {isEdit && apt?.status === 'COMPLETED' && canUncomplete && (
+              <button
+                type="button"
+                onClick={() => void handleUncomplete()}
+                className="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-sm font-medium text-orange-800 hover:bg-orange-100"
+              >
+                {t('appointments.actions.uncomplete')}
+              </button>
             )}
           </div>
 
@@ -573,8 +668,8 @@ function MainNoteBanner({
   note: import('@crm/shared').ClientMainNote;
   clientId: number;
 }): ReactNode {
-  const { t, i18n } = useTranslation();
-  const dateFmt = new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-GB' : 'pl-PL', {
+  const { t } = useTranslation();
+  const dateFmt = new Intl.DateTimeFormat('pl-PL', {
     dateStyle: 'short',
     timeStyle: 'short',
   });
@@ -605,7 +700,7 @@ function MainNoteBanner({
           </div>
         </div>
         <a
-          href={`/crm/clients/${clientId}`}
+          href={`/clients/${clientId}`}
           target="_blank"
           rel="noopener noreferrer"
           className="shrink-0 text-xs font-medium text-amber-800 underline-offset-2 hover:underline"

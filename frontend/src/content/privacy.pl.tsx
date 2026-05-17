@@ -14,10 +14,10 @@ import type { ReactNode } from 'react';
 
 export function PrivacyContentPl(): ReactNode {
   return (
-    <article className="space-y-6 text-sm leading-relaxed text-zinc-800">
+    <article className="space-y-6 text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
       <header className="space-y-1">
-        <h1 className="text-3xl font-semibold text-zinc-900">Polityka prywatności</h1>
-        <p className="text-zinc-500">
+        <h1 className="text-3xl font-semibold text-zinc-900 dark:text-zinc-100">Polityka prywatności</h1>
+        <p className="text-zinc-500 dark:text-zinc-400">
           Ostatnia aktualizacja: <strong>[DATA_AKTUALIZACJI]</strong>
         </p>
       </header>
@@ -32,7 +32,7 @@ export function PrivacyContentPl(): ReactNode {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xl font-semibold text-zinc-900">1. Administrator danych</h2>
+        <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">1. Administrator danych</h2>
         <p>
           Administratorem Państwa danych osobowych jest <strong>[NAZWA_SALONU]</strong> z
           siedzibą pod adresem <strong>[ADRES_SALONU]</strong>, NIP: <strong>[NIP]</strong>.
@@ -44,7 +44,7 @@ export function PrivacyContentPl(): ReactNode {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xl font-semibold text-zinc-900">2. Cele i podstawy prawne</h2>
+        <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">2. Cele i podstawy prawne</h2>
         <p>Państwa dane osobowe (imię, nazwisko, telefon, opcjonalnie e-mail) przetwarzamy w celu:</p>
         <ul className="list-disc space-y-1 pl-6">
           <li>
@@ -67,7 +67,7 @@ export function PrivacyContentPl(): ReactNode {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xl font-semibold text-zinc-900">3. Okres przechowywania</h2>
+        <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">3. Okres przechowywania</h2>
         <ul className="list-disc space-y-1 pl-6">
           <li>
             Dane wizyt — przez okres wymagany przepisami (księgowymi) — co do zasady{' '}
@@ -84,7 +84,7 @@ export function PrivacyContentPl(): ReactNode {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xl font-semibold text-zinc-900">4. Państwa prawa</h2>
+        <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">4. Państwa prawa</h2>
         <p>Przysługują Państwu następujące prawa:</p>
         <ul className="list-disc space-y-1 pl-6">
           <li>
@@ -126,7 +126,7 @@ export function PrivacyContentPl(): ReactNode {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xl font-semibold text-zinc-900">5. Odbiorcy danych</h2>
+        <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">5. Odbiorcy danych</h2>
         <p>Państwa dane mogą być udostępniane wyłącznie:</p>
         <ul className="list-disc space-y-1 pl-6">
           <li>
@@ -144,7 +144,7 @@ export function PrivacyContentPl(): ReactNode {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xl font-semibold text-zinc-900">6. Cookies</h2>
+        <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">6. Cookies</h2>
         <p>Strona używa wyłącznie plików cookies niezbędnych do działania:</p>
         <ul className="list-disc space-y-1 pl-6">
           <li>Cookie sesji logowania pracowników (panel CRM).</li>
@@ -156,7 +156,7 @@ export function PrivacyContentPl(): ReactNode {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xl font-semibold text-zinc-900">7. Bezpieczeństwo</h2>
+        <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">7. Bezpieczeństwo</h2>
         <p>
           Stosujemy odpowiednie środki techniczne i organizacyjne chroniące Państwa dane przed
           nieuprawnionym dostępem, w tym: szyfrowanie haseł, dostęp ograniczony rolami,
@@ -165,7 +165,7 @@ export function PrivacyContentPl(): ReactNode {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xl font-semibold text-zinc-900">8. Zmiany polityki</h2>
+        <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">8. Zmiany polityki</h2>
         <p>
           Polityka prywatności może być aktualizowana. Aktualna wersja jest zawsze dostępna pod
           adresem tej strony. O istotnych zmianach poinformujemy klientów drogą e-mail (jeżeli

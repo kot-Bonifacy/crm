@@ -11,7 +11,7 @@ import { ADMIN_EMAIL, ADMIN_PASSWORD, signInAsAdmin } from './helpers.js';
 
 test.describe('Faza 17 — E2E #1: Login staffa', () => {
   test('login admina kończy się na dashboardzie z imieniem usera', async ({ page }) => {
-    await page.goto('/crm/login');
+    await page.goto('/login');
 
     await expect(page.locator('h1')).toContainText(/zaloguj|logowanie|sign in/i);
 
@@ -19,7 +19,7 @@ test.describe('Faza 17 — E2E #1: Login staffa', () => {
     await page.locator('#password').fill(ADMIN_PASSWORD);
     await page.getByRole('button', { name: /zaloguj|sign in/i }).click();
 
-    await page.waitForURL(/\/crm\/?$/);
+    await page.waitForURL(/\/$/);
 
     // Dashboard pokazuje imię/nazwisko admina w topbarze (avatar/initials AK).
     // Sprawdzamy że gdzieś w layout jest tekst "Anna" — bezpieczniej niż
@@ -28,13 +28,13 @@ test.describe('Faza 17 — E2E #1: Login staffa', () => {
   });
 
   test('błędne credentialsy → komunikat o błędzie', async ({ page }) => {
-    await page.goto('/crm/login');
+    await page.goto('/login');
     await page.locator('#email').fill('zly@example.com');
     await page.locator('#password').fill('zlehaslo');
     await page.getByRole('button', { name: /zaloguj|sign in/i }).click();
 
     // Powinien zostać na /login i pokazać komunikat błędu.
-    await expect(page).toHaveURL(/\/crm\/login/);
+    await expect(page).toHaveURL(/\/login/);
     await expect(page.locator('body')).toContainText(
       /nieprawidłow|invalid|incorrect|błąd|error/i,
     );
@@ -42,6 +42,6 @@ test.describe('Faza 17 — E2E #1: Login staffa', () => {
 
   test('signInAsAdmin helper działa (smoke dla pozostałych testów)', async ({ page }) => {
     await signInAsAdmin(page);
-    await expect(page).toHaveURL(/\/crm\/?$/);
+    await expect(page).toHaveURL(/\/$/);
   });
 });

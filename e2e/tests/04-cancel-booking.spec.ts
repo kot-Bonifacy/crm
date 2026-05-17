@@ -2,7 +2,7 @@
  * Faza 17 — E2E test 4: anulowanie rezerwacji przez link z SMS-a.
  *
  * Cel: weryfikujemy że klient po otrzymaniu cancel-tokena (w prawdziwym
- * świecie — w SMS-ie) może wejść na `/crm/rezerwacja/anuluj/<token>`
+ * świecie — w SMS-ie) może wejść na `/rezerwacja/anuluj/<token>`
  * i jednym kliknięciem zwolnić slot. Po anulowaniu token przestaje być
  * ważny.
  *
@@ -44,7 +44,7 @@ test.describe('Faza 17 — E2E #4: Anulowanie rezerwacji', () => {
     expect(booking.cancelToken).toBeTruthy();
 
     // ---- ANULOWANIE ----
-    await page.goto(`/crm/rezerwacja/anuluj/${booking.cancelToken}`);
+    await page.goto(`/rezerwacja/anuluj/${booking.cancelToken}`);
 
     // Strona pokazuje szczegóły wizyty + przycisk "Anuluj".
     await expect(page.locator('h1').first()).toContainText(/anuluj|cancel/i);
@@ -58,7 +58,7 @@ test.describe('Faza 17 — E2E #4: Anulowanie rezerwacji', () => {
 
     // Ponowne wejście pod ten sam link → backend zwraca 404
     // (cancelToken został wyzerowany), strona pokazuje "już anulowane".
-    await page.goto(`/crm/rezerwacja/anuluj/${booking.cancelToken}`);
+    await page.goto(`/rezerwacja/anuluj/${booking.cancelToken}`);
     await expect(page.locator('body')).toContainText(
       /już anulowan|already|wygasł|expired|not found|nie znalez/i,
       { timeout: 5_000 },

@@ -16,7 +16,6 @@
     "axios": "^1.7.9",
     "date-fns": "^4.1.0",
     "i18next": "^23.16.4",
-    "i18next-browser-languagedetector": "^8.0.0",
     "libphonenumber-js": "^1.12.42",
     "react": "^18.3.1",
     "react-big-calendar": "^1.19.4",

@@ -21,8 +21,6 @@
 
 import type { Prisma } from '@prisma/client';
 import {
-  type Locale,
-  LocaleSchema,
   type NotificationChannel,
   NotificationChannelSchema,
   type NotificationItem,
@@ -67,11 +65,8 @@ type AppointmentForNotification = Prisma.AppointmentGetPayload<{
 
 const TZ = 'Europe/Warsaw';
 
-function formatDate(d: Date, locale: Locale): string {
-  // 12.05.2026 — zarówno PL jak EN; jeśli klient EN preferuje "12 May 2026",
-  // przełączymy w przyszłości. Na MVP jednolity numeryczny format jest
-  // jednoznaczny (brak ambiguity miesiąc/dzień).
-  return new Intl.DateTimeFormat(locale === 'EN' ? 'en-GB' : 'pl-PL', {
+function formatDate(d: Date): string {
+  return new Intl.DateTimeFormat('pl-PL', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -88,10 +83,7 @@ function formatTime(d: Date): string {
   }).format(d);
 }
 
-function buildContext(
-  apt: AppointmentForNotification,
-  locale: Locale,
-): TemplateContext {
+function buildContext(apt: AppointmentForNotification): TemplateContext {
   const url = apt.cancelToken
     ? `${env.PUBLIC_BOOKING_BASE_URL}/rezerwacja/anuluj/${apt.cancelToken}`
     : undefined;
@@ -101,13 +93,13 @@ function buildContext(
   const servicesShort = services.map((s) => s.service.name).join(', ');
   const servicesList = services
     .map(
-      (s) => `- ${s.service.name} (${s.durationMinutes} min, ${s.price.toFixed(2)} PLN)`,
+      (s) =>
+        `- ${s.service.name} (${s.durationMinutes} min, ${s.price.toFixed(2)} PLN)`,
     )
     .join('\n');
-  const salonName = locale === 'EN' ? env.SALON_NAME_EN : env.SALON_NAME;
   return {
     clientFirstName: apt.client.firstName,
-    date: formatDate(apt.startAt, locale),
+    date: formatDate(apt.startAt),
     time: formatTime(apt.startAt),
     employeeName: `${apt.employee.firstName} ${apt.employee.lastName}`,
     servicesShort,
@@ -115,7 +107,7 @@ function buildContext(
     totalPrice: apt.totalPrice.toFixed(2),
     totalDuration: apt.totalDuration,
     url,
-    salonName,
+    salonName: env.SALON_NAME,
     salonPhone: env.SALON_PHONE || undefined,
   };
 }
@@ -142,14 +134,12 @@ export async function enqueueBookingCreated(args: {
   const apt = await loadAppointment(args.appointmentId);
   if (!apt) return;
 
-  const locale = LocaleSchema.parse(apt.client.locale ?? 'PL');
-  const ctx = buildContext(apt, locale);
+  const ctx = buildContext(apt);
 
   // Klient: SMS + email (jeśli email)
   await enqueueClientChannels({
     appointment: apt,
     type: 'BOOKING_CONFIRMATION',
-    locale,
     ctx,
   });
 
@@ -168,13 +158,11 @@ export async function enqueueAppointmentCancelled(args: {
   const apt = await loadAppointment(args.appointmentId);
   if (!apt) return;
 
-  const locale = LocaleSchema.parse(apt.client.locale ?? 'PL');
-  const ctx = buildContext(apt, locale);
+  const ctx = buildContext(apt);
 
   await enqueueClientChannels({
     appointment: apt,
     type: 'CANCELLATION',
-    locale,
     ctx,
   });
 
@@ -196,13 +184,11 @@ export async function enqueueAppointmentRescheduled(args: {
   const apt = await loadAppointment(args.appointmentId);
   if (!apt) return;
 
-  const locale = LocaleSchema.parse(apt.client.locale ?? 'PL');
-  const ctx = buildContext(apt, locale);
+  const ctx = buildContext(apt);
 
   await enqueueClientChannels({
     appointment: apt,
     type: 'RESCHEDULED',
-    locale,
     ctx,
   });
 
@@ -218,10 +204,9 @@ export async function enqueueAppointmentRescheduled(args: {
 async function enqueueClientChannels(args: {
   appointment: AppointmentForNotification;
   type: NotificationType;
-  locale: Locale;
   ctx: TemplateContext;
 }): Promise<void> {
-  const { appointment: apt, type, locale, ctx } = args;
+  const { appointment: apt, type, ctx } = args;
   if (apt.client.anonymizedAt) {
     logger.warn(
       { appointmentId: apt.id, type },
@@ -230,7 +215,7 @@ async function enqueueClientChannels(args: {
     return;
   }
 
-  const rendered = renderTemplate(type, locale, ctx);
+  const rendered = renderTemplate(type, ctx);
 
   // SMS — zawsze (klient zostawił numer telefonu).
   await prisma.notification.create({
@@ -243,7 +228,6 @@ async function enqueueClientChannels(args: {
       payload: JSON.stringify({
         to: apt.client.phone,
         text: rendered.smsText,
-        locale,
         meta: { clientId: apt.client.id, appointmentId: apt.id },
       }),
     },
@@ -263,7 +247,6 @@ async function enqueueClientChannels(args: {
           subject: rendered.emailSubject,
           text: rendered.emailText,
           html: rendered.emailHtml,
-          locale,
           meta: { clientId: apt.client.id, appointmentId: apt.id },
         }),
       },
@@ -289,8 +272,7 @@ async function enqueueStaffInApp(args: {
     select: { id: true },
   });
   const uniqueIds = [...new Set(recipients.map((r) => r.id))];
-  // STAFF_* zawsze PL (panel wewnętrzny).
-  const rendered = renderTemplate(type, 'PL', ctx);
+  const rendered = renderTemplate(type, ctx);
 
   await prisma.notification.createMany({
     data: uniqueIds.map((userId) => ({
@@ -373,12 +355,10 @@ export async function generateReminders(now: Date = new Date()): Promise<{ creat
     });
     if (existing > 0) continue;
 
-    const locale = LocaleSchema.parse(apt.client.locale ?? 'PL');
-    const ctx = buildContext(apt, locale);
+    const ctx = buildContext(apt);
     await enqueueClientChannels({
       appointment: apt,
       type: 'REMINDER_24H',
-      locale,
       ctx,
     });
     created += 1;
@@ -597,14 +577,10 @@ export function getProvidersStatus(): NotificationProvidersStatus {
     sms: {
       provider: sms.name,
       active: sms.active,
-      pricingNotePl:
+      pricingNote:
         'Wysyłka SMS jest płatna. Po doładowaniu konta SMSAPI od 49 PLN — koszt ~0,17 PLN za jeden SMS.',
-      pricingNoteEn:
-        'SMS sending is paid. With SMSAPI top-up from PLN 49 — approx. PLN 0.17 per SMS.',
-      activationNotePl:
+      activationNote:
         'System SMS jest gotowy, ale wymaga aktywacji: konfiguracji konta SMSAPI lub własnej bramki GSM. Do tego czasu wiadomości są zapisywane w logach (tryb mock) — koszty nie są naliczane.',
-      activationNoteEn:
-        'SMS system is implemented but requires activation: configuring an SMSAPI account or your own GSM gateway. Until then, messages are written to logs only (mock mode) — no charges are incurred.',
     },
     email: {
       provider: email.name,

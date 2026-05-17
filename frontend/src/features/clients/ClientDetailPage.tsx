@@ -99,14 +99,6 @@ export function ClientDetailPage(): ReactNode {
           </Link>
           <h1 className="mt-1 text-2xl font-semibold text-zinc-900">
             {fullName}
-            {client.locale === 'EN' && (
-              <span
-                className="ml-2 rounded bg-indigo-50 px-2 py-0.5 text-sm font-semibold text-indigo-700 ring-1 ring-indigo-200"
-                title={t('clients.localeBadgeTitle')}
-              >
-                {t('clients.localeBadge')}
-              </span>
-            )}
             {isAnon && (
               <span className="ml-2 rounded bg-zinc-200 px-2 py-0.5 text-sm text-zinc-600">
                 {t('clients.anonymized')}
@@ -167,14 +159,6 @@ export function ClientDetailPage(): ReactNode {
                 client.marketingConsent
                   ? t('common.status.granted')
                   : t('common.status.notGranted')
-              }
-            />
-            <Row
-              label={t('clients.form.locale')}
-              value={
-                client.locale === 'EN'
-                  ? t('clients.form.localeOptionEn')
-                  : t('clients.form.localeOptionPl')
               }
             />
           </div>

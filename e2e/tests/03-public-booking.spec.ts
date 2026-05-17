@@ -1,5 +1,5 @@
 /**
- * Faza 17 — E2E test 3: publiczna rezerwacja przez portal /crm/rezerwacja.
+ * Faza 17 — E2E test 3: publiczna rezerwacja przez portal /rezerwacja.
  *
  * Cel: pełny przekrój 4 kroków kreatora (Usługi → Pracownik → Termin → Dane).
  * Bez auth — to publiczny flow klienta. Najważniejszy test funkcjonalny F17.
@@ -26,7 +26,7 @@ test.describe('Faza 17 — E2E #3: Publiczna rezerwacja', () => {
     const suffix = uniqueSuffix();
     const phone = uniquePhone();
 
-    await page.goto('/crm/rezerwacja');
+    await page.goto('/rezerwacja');
 
     // ---- KROK 1: Usługi ----
     await expect(page.locator('h1').first()).toBeVisible();

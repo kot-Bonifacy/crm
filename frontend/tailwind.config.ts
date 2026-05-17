@@ -2,6 +2,10 @@ import type { Config } from 'tailwindcss';
 
 const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // Dark mode tylko dla portalu publicznego — scope przez klasę `.public-dark`
+  // ustawianą na wrapperze PublicLayout. Panel staff nie ma `.public-dark`,
+  // więc `dark:` w nim nigdy się nie aktywuje (świadoma izolacja).
+  darkMode: ['class', '.public-dark'],
   theme: {
     extend: {
       colors: {

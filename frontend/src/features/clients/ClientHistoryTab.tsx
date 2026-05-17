@@ -107,9 +107,9 @@ function HistoryItem({
 }: {
   appointment: ClientHistoryItem;
 }): ReactNode {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const start = new Date(a.startAt);
-  const dateLabel = start.toLocaleString(i18n.language, {
+  const dateLabel = start.toLocaleString('pl-PL', {
     dateStyle: 'medium',
     timeStyle: 'short',
   });
@@ -156,7 +156,7 @@ function HistoryItem({
                   {n.author.firstName} {n.author.lastName}
                 </span>
                 <span>·</span>
-                <span>{new Date(n.createdAt).toLocaleString(i18n.language)}</span>
+                <span>{new Date(n.createdAt).toLocaleString('pl-PL')}</span>
                 <VisibilityBadge visibility={n.visibility} />
               </div>
               <p className="whitespace-pre-wrap text-zinc-800">{n.body}</p>

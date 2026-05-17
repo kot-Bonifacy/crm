@@ -11,8 +11,7 @@ import {
 import { CommissionRuleModal } from './CommissionRuleModal';
 
 export function CommissionRulesPage(): ReactNode {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language === 'en' ? 'en' : 'pl';
+  const { t } = useTranslation();
 
   const [userFilter, setUserFilter] = useState<string>('');
   const [serviceFilter, setServiceFilter] = useState<string>('');
@@ -75,7 +74,7 @@ export function CommissionRulesPage(): ReactNode {
 
   const formatDate = (iso: string) => {
     const d = new Date(`${iso}T00:00:00`);
-    return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'pl-PL', {
+    return new Intl.DateTimeFormat('pl-PL', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',

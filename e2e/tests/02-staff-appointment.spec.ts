@@ -51,14 +51,14 @@ test.describe('Faza 17 — E2E #2: Wizyta z panelu staffa', () => {
     // UI: zaloguj się i sprawdź klienta na liście.
     await signInAsAdmin(page);
 
-    await page.goto('/crm/clients');
+    await page.goto('/clients');
     // Search po nazwie klienta (debounced 300 ms).
     const searchInput = page.locator('input[type="search"]').first();
     await searchInput.fill(firstName);
     await expect(page.locator('body')).toContainText(firstName, { timeout: 5000 });
 
     // UI: przejdź do kalendarza, sprawdź że wizyta jest renderowana.
-    await page.goto('/crm/appointments');
+    await page.goto('/appointments');
     // react-big-calendar generuje `.rbc-event` dla każdego wydarzenia.
     // Wizyta jest na nextWeekdayISO (najbliższy dzień powszedni) — w sobotę
     // to poniedziałek (2 kliknięcia "Następny"), w piątek jutro. Klikamy

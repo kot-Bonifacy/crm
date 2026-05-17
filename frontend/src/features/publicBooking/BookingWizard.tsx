@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type {
   GalleryItemDto,
@@ -61,8 +61,12 @@ function formatPrice(price: string): string {
   return price.replace(/\.00$/, '');
 }
 
-function formatDateTime(iso: string, locale: string): string {
-  return new Date(iso).toLocaleString(locale, {
+function formatPriceWithCurrency(price: string): string {
+  return `${formatPrice(price)} zł`;
+}
+
+function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('pl-PL', {
     weekday: 'short',
     day: 'numeric',
     month: 'long',
@@ -71,8 +75,8 @@ function formatDateTime(iso: string, locale: string): string {
   });
 }
 
-function formatTime(iso: string, locale: string): string {
-  return new Date(iso).toLocaleTimeString(locale, {
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('pl-PL', {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -83,10 +87,21 @@ function formatTime(iso: string, locale: string): string {
 // ---------------------------------------------------------------------
 
 export function BookingWizard() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [step, setStep] = useState<Step>('services');
   const [selection, setSelection] = useState<Selection>(initialSelection);
   const [bookingResult, setBookingResult] = useState<PublicBookingCreatedResponse | null>(null);
+
+  // Reset kreatora przy każdym kliknięciu <Link to="/rezerwacja"> (np. logo
+  // w headerze). React Router v6 generuje świeży `location.key` nawet gdy
+  // ścieżka się nie zmienia, więc klient w kroku 3 klika logo → wraca na
+  // krok 1 z czystym wyborem.
+  const location = useLocation();
+  useEffect(() => {
+    setStep('services');
+    setSelection(initialSelection);
+    setBookingResult(null);
+  }, [location.key]);
 
   return (
     <PublicLayout>
@@ -140,7 +155,6 @@ export function BookingWizard() {
       {step === 'success' && bookingResult ? (
         <StepSuccess
           result={bookingResult}
-          locale={i18n.language}
           onNew={() => {
             setSelection(initialSelection);
             setBookingResult(null);
@@ -172,16 +186,16 @@ function Stepper({ current }: { current: Step }) {
               i < idx
                 ? 'bg-brand-600 text-white'
                 : i === idx
-                  ? 'bg-brand-100 text-brand-700 ring-2 ring-brand-500'
-                  : 'bg-zinc-200 text-zinc-500'
+                  ? 'bg-brand-100 text-brand-700 ring-2 ring-brand-500 dark:bg-brand-900/40 dark:text-brand-200'
+                  : 'bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
             }`}
           >
             {i + 1}
           </span>
-          <span className={i <= idx ? 'text-zinc-900' : 'text-zinc-400'}>
+          <span className={i <= idx ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-400 dark:text-zinc-500'}>
             {t(`publicBooking.steps.${s}`)}
           </span>
-          {i < STEP_ORDER.length - 1 ? <span className="text-zinc-300">›</span> : null}
+          {i < STEP_ORDER.length - 1 ? <span className="text-zinc-300 dark:text-zinc-600">›</span> : null}
         </li>
       ))}
     </ol>
@@ -207,16 +221,17 @@ function StepServices({
 
   const [picked, setPicked] = useState<number[]>(selection.serviceIds);
 
-  // Grupuj wg kategorii.
   const grouped = useMemo(() => {
     const map = new Map<string, PublicServiceItem[]>();
     for (const s of data ?? []) {
-      const key = s.category ?? '—';
-      const arr = map.get(key) ?? [];
+      const rawCat = s.category ?? '—';
+      const arr = map.get(rawCat) ?? [];
       arr.push(s);
-      map.set(key, arr);
+      map.set(rawCat, arr);
     }
-    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+    return [...map.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, 'pl'))
+      .map(([rawCat, items]) => [rawCat, items] as const);
   }, [data]);
 
   const summary = useMemo(() => {
@@ -226,26 +241,26 @@ function StepServices({
     return { count: items.length, duration, price: price.toFixed(2) };
   }, [data, picked]);
 
-  if (isLoading) return <p>{t('publicBooking.loading')}</p>;
-  if (error) return <p className="text-red-600">{publicErrorMessage(error, '')}</p>;
+  if (isLoading) return <p className="dark:text-zinc-300">{t('publicBooking.loading')}</p>;
+  if (error) return <p className="text-red-600 dark:text-red-400">{publicErrorMessage(error, '')}</p>;
 
   return (
     <section className="space-y-4">
       <header>
-        <h1 className="text-2xl font-semibold text-zinc-900">
+        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">
           {t('publicBooking.services.title')}
         </h1>
-        <p className="text-sm text-zinc-500">{t('publicBooking.services.subtitle')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('publicBooking.services.subtitle')}</p>
       </header>
 
       {grouped.length === 0 ? (
-        <p className="rounded-lg bg-white p-4 text-zinc-500 ring-1 ring-zinc-200">
+        <p className="rounded-lg bg-white p-4 text-zinc-500 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-400 dark:ring-zinc-800">
           {t('publicBooking.services.empty')}
         </p>
       ) : (
         grouped.map(([cat, items]) => (
-          <div key={cat} className="rounded-lg bg-white p-4 ring-1 ring-zinc-200">
-            <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-zinc-500">
+          <div key={cat} className="rounded-lg bg-white p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+            <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
               {cat}
             </h2>
             <ul className="space-y-2">
@@ -255,12 +270,14 @@ function StepServices({
                   <li key={s.id}>
                     <label
                       className={`flex cursor-pointer items-start gap-3 rounded-md p-2 transition ${
-                        checked ? 'bg-brand-50 ring-1 ring-brand-300' : 'hover:bg-zinc-50'
+                        checked
+                          ? 'bg-brand-50 ring-1 ring-brand-300 dark:bg-brand-900/30 dark:ring-brand-700'
+                          : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
                       }`}
                     >
                       <input
                         type="checkbox"
-                        className="mt-1 h-4 w-4 rounded border-zinc-300 text-brand-600 focus:ring-brand-500"
+                        className="mt-1 h-4 w-4 rounded border-zinc-300 text-brand-600 focus:ring-brand-500 dark:border-zinc-600 dark:bg-zinc-800"
                         checked={checked}
                         onChange={(e) => {
                           if (e.target.checked) setPicked([...picked, s.id]);
@@ -269,16 +286,18 @@ function StepServices({
                       />
                       <div className="flex min-w-0 flex-1 items-start gap-4">
                         <div className="min-w-0 flex-1">
-                          <div className="font-medium text-zinc-900">{s.name}</div>
+                          <div className="font-medium text-zinc-900 dark:text-zinc-100">{s.name}</div>
                           {s.description ? (
-                            <div className="mt-0.5 text-xs text-zinc-500">{s.description}</div>
+                            <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                              {s.description}
+                            </div>
                           ) : null}
                         </div>
                         <div className="shrink-0 text-right tabular-nums">
-                          <div className="text-sm font-medium text-zinc-700">
-                            {formatPrice(s.price)} zł
+                          <div className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
+                            {formatPriceWithCurrency(s.price)}
                           </div>
-                          <div className="mt-0.5 text-xs text-zinc-500">
+                          <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                             {formatDuration(s.durationMinutes)}
                           </div>
                         </div>
@@ -292,8 +311,8 @@ function StepServices({
         ))
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white p-4 ring-1 ring-zinc-200">
-        <span className="text-sm text-zinc-700">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+        <span className="text-sm text-zinc-700 dark:text-zinc-200">
           {t('publicBooking.services.selectedSummary', {
             n: summary.count,
             duration: summary.duration,
@@ -304,7 +323,7 @@ function StepServices({
           type="button"
           disabled={picked.length === 0}
           onClick={() => onNext({ ...selection, serviceIds: picked, employeeId: null, startAt: null, resolvedEmployee: null })}
-          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-zinc-300"
+          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-zinc-300 dark:disabled:bg-zinc-700 dark:disabled:text-zinc-500"
         >
           {t('publicBooking.next')}
         </button>
@@ -336,17 +355,17 @@ function StepEmployee({
   return (
     <section className="space-y-4">
       <header>
-        <h1 className="text-2xl font-semibold text-zinc-900">
+        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">
           {t('publicBooking.employee.title')}
         </h1>
-        <p className="text-sm text-zinc-500">{t('publicBooking.employee.subtitle')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('publicBooking.employee.subtitle')}</p>
       </header>
 
-      {isLoading ? <p>{t('publicBooking.loading')}</p> : null}
-      {error ? <p className="text-red-600">{publicErrorMessage(error, '')}</p> : null}
+      {isLoading ? <p className="dark:text-zinc-300">{t('publicBooking.loading')}</p> : null}
+      {error ? <p className="text-red-600 dark:text-red-400">{publicErrorMessage(error, '')}</p> : null}
 
       {data && data.length === 0 ? (
-        <p className="rounded-lg bg-white p-4 text-zinc-500 ring-1 ring-zinc-200">
+        <p className="rounded-lg bg-white p-4 text-zinc-500 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-400 dark:ring-zinc-800">
           {t('publicBooking.employee.empty')}
         </p>
       ) : null}
@@ -377,7 +396,7 @@ function StepEmployee({
         <button
           type="button"
           onClick={onBack}
-          className="rounded-lg bg-white px-4 py-2 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50"
+          className="rounded-lg bg-white px-4 py-2 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-800"
         >
           {t('publicBooking.back')}
         </button>
@@ -431,7 +450,9 @@ function EmployeeCard({
   return (
     <div
       className={`group w-full rounded-lg p-4 transition ${
-        checked ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-1 ring-zinc-200'
+        checked
+          ? 'bg-brand-50 ring-2 ring-brand-500 dark:bg-brand-900/30 dark:ring-brand-500'
+          : 'bg-white ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800'
       }`}
     >
       <button
@@ -440,22 +461,22 @@ function EmployeeCard({
         className="flex w-full cursor-pointer items-start gap-3 text-left"
       >
         <span
-          className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-medium text-white transition group-hover:scale-110 group-hover:ring-2 group-hover:ring-brand-400 group-hover:ring-offset-2"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-medium text-white transition group-hover:scale-110 group-hover:ring-2 group-hover:ring-brand-400 group-hover:ring-offset-2 dark:group-hover:ring-offset-zinc-900"
           style={{ backgroundColor: isAny ? '#a3a3a3' : (employee?.color ?? '#ec4899') }}
         >
           {isAny ? '?' : `${employee!.firstName[0] ?? ''}${employee!.lastName[0] ?? ''}`}
         </span>
         <div className="flex-1">
           <div
-            className={`font-medium text-zinc-900 transition ${
-              checked ? '' : 'group-hover:font-semibold group-hover:text-brand-700'
+            className={`font-medium text-zinc-900 transition dark:text-zinc-100 ${
+              checked ? '' : 'group-hover:font-semibold group-hover:text-brand-700 dark:group-hover:text-brand-300'
             }`}
           >
             {isAny ? t('publicBooking.employee.any') : `${employee!.firstName} ${employee!.lastName}`}
           </div>
           <div
-            className={`text-sm text-zinc-500 transition ${
-              checked ? '' : 'group-hover:text-brand-600'
+            className={`text-sm text-zinc-500 transition dark:text-zinc-400 ${
+              checked ? '' : 'group-hover:text-brand-600 dark:group-hover:text-brand-300'
             }`}
           >
             {isAny ? t('publicBooking.employee.anyHint') : (employee?.bio ?? '')}
@@ -471,7 +492,7 @@ function EmployeeCard({
               key={it.id}
               type="button"
               onClick={(e) => openLightbox(e, idx)}
-              className="h-16 w-16 overflow-hidden rounded-md ring-1 ring-zinc-200 transition hover:ring-brand-400"
+              className="h-16 w-16 overflow-hidden rounded-md ring-1 ring-zinc-200 transition hover:ring-brand-400 dark:ring-zinc-700"
               aria-label={it.caption ?? t('portfolio.photo')}
             >
               <img
@@ -486,7 +507,7 @@ function EmployeeCard({
             <button
               type="button"
               onClick={(e) => openLightbox(e, previewCount)}
-              className="flex h-16 min-w-16 items-center justify-center rounded-md bg-zinc-100 px-3 text-xs font-medium text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-200"
+              className="flex h-16 min-w-16 items-center justify-center rounded-md bg-zinc-100 px-3 text-xs font-medium text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-700"
             >
               {t('portfolio.public.morePhotos', { count: more })}
             </button>
@@ -518,7 +539,7 @@ function StepSlot({
   onBack: () => void;
   onNext: (s: Selection) => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [date, setDate] = useState<string>(todayISO());
 
   const { data, isLoading, error } = useQuery<PublicAvailabilityResponse>({
@@ -535,8 +556,8 @@ function StepSlot({
   return (
     <section className="space-y-4">
       <header>
-        <h1 className="text-2xl font-semibold text-zinc-900">{t('publicBooking.slot.title')}</h1>
-        <p className="text-sm text-zinc-500">{t('publicBooking.slot.subtitle')}</p>
+        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">{t('publicBooking.slot.title')}</h1>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('publicBooking.slot.subtitle')}</p>
       </header>
 
       <DatePickerPopover
@@ -545,18 +566,27 @@ function StepSlot({
         label={t('publicBooking.slot.datePicker')}
       />
 
-      {isLoading ? <p>{t('publicBooking.loading')}</p> : null}
+      {isLoading ? <p className="dark:text-zinc-300">{t('publicBooking.loading')}</p> : null}
       {error ? (
-        <p className="rounded-lg bg-red-50 p-3 text-red-700 ring-1 ring-red-200">
+        <p className="rounded-lg bg-red-50 p-3 text-red-700 ring-1 ring-red-200 dark:bg-red-950/40 dark:text-red-300 dark:ring-red-900">
           {publicErrorMessage(error, '')}
         </p>
       ) : null}
 
-      {data && data.slots.length === 0 ? (
-        <p className="rounded-lg bg-white p-4 text-zinc-500 ring-1 ring-zinc-200">
-          {t('publicBooking.slot.noSlots')}
-        </p>
-      ) : null}
+      {data && data.slots.length === 0 ? (() => {
+        const [yy, mm, dd] = date.split('-').map((n) => Number.parseInt(n, 10));
+        const weekday = new Date(yy, (mm ?? 1) - 1, dd ?? 1).getDay();
+        const isClosedDay = weekday === 0 || weekday === 1;
+        return (
+          <div className="rounded-lg bg-white p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+            <p className="text-zinc-500 dark:text-zinc-400">
+              {isClosedDay
+                ? t('publicBooking.slot.salonClosed')
+                : t('publicBooking.slot.noSlots')}
+            </p>
+          </div>
+        );
+      })() : null}
 
       {data && data.slots.length > 0 ? (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
@@ -575,7 +605,7 @@ function StepSlot({
                   },
                 })
               }
-              className="rounded-md bg-white px-3 py-2 text-sm font-medium text-zinc-800 ring-1 ring-zinc-200 transition hover:border-brand-500 hover:ring-brand-400"
+              className="rounded-md bg-white px-3 py-2 text-sm font-medium text-zinc-800 ring-1 ring-zinc-200 transition hover:border-brand-500 hover:ring-brand-400 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-700 dark:hover:ring-brand-400"
               title={
                 selection.employeeId === null
                   ? t('publicBooking.slot.withEmployee', {
@@ -584,7 +614,7 @@ function StepSlot({
                   : undefined
               }
             >
-              {formatTime(s.startAt, i18n.language)}
+              {formatTime(s.startAt)}
             </button>
           ))}
         </div>
@@ -594,7 +624,7 @@ function StepSlot({
         <button
           type="button"
           onClick={onBack}
-          className="rounded-lg bg-white px-4 py-2 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50"
+          className="rounded-lg bg-white px-4 py-2 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-800"
         >
           {t('publicBooking.back')}
         </button>
@@ -616,7 +646,7 @@ function StepDetails({
   onBack: () => void;
   onSuccess: (r: PublicBookingCreatedResponse) => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
@@ -659,8 +689,6 @@ function StepDetails({
           rodoConsent: true,
           smsConsent: true,
           marketingConsent,
-          // Faza 10 — preferowany język komunikacji wg bieżącego UI portalu.
-          locale: i18n.language === 'en' ? 'EN' : 'PL',
         },
       });
       onSuccess(res);
@@ -674,28 +702,28 @@ function StepDetails({
   return (
     <section className="space-y-4">
       <header>
-        <h1 className="text-2xl font-semibold text-zinc-900">
+        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">
           {t('publicBooking.details.title')}
         </h1>
-        <p className="text-sm text-zinc-500">{t('publicBooking.details.subtitle')}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('publicBooking.details.subtitle')}</p>
       </header>
 
       {/* Podsumowanie wyboru */}
       {selection.startAt && selection.resolvedEmployee ? (
-        <div className="rounded-lg bg-brand-50 p-4 ring-1 ring-brand-200">
-          <p className="text-xs uppercase tracking-wide text-brand-700">
+        <div className="rounded-lg bg-brand-50 p-4 ring-1 ring-brand-200 dark:bg-brand-900/30 dark:ring-brand-700">
+          <p className="text-xs uppercase tracking-wide text-brand-700 dark:text-brand-300">
             {t('publicBooking.details.summary')}
           </p>
-          <p className="mt-1 text-sm font-medium text-brand-900">
-            {formatDateTime(selection.startAt, i18n.language)}
+          <p className="mt-1 text-sm font-medium text-brand-900 dark:text-brand-100">
+            {formatDateTime(selection.startAt)}
           </p>
-          <p className="text-sm text-brand-800">
+          <p className="text-sm text-brand-800 dark:text-brand-200">
             {selection.resolvedEmployee.firstName} {selection.resolvedEmployee.lastName}
           </p>
         </div>
       ) : null}
 
-      <form onSubmit={onSubmit} className="space-y-4 rounded-lg bg-white p-4 ring-1 ring-zinc-200">
+      <form onSubmit={onSubmit} className="space-y-4 rounded-lg bg-white p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
         <Field
           label={t('publicBooking.details.firstName')}
           required
@@ -758,7 +786,7 @@ function StepDetails({
                     to="/privacy"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-brand-700 underline hover:text-brand-800"
+                    className="text-brand-700 underline hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
                   />
                 ),
               }}
@@ -781,7 +809,7 @@ function StepDetails({
         />
 
         {submitError ? (
-          <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200">
+          <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200 dark:bg-red-950/40 dark:text-red-300 dark:ring-red-900">
             {submitError}
           </div>
         ) : null}
@@ -790,14 +818,14 @@ function StepDetails({
           <button
             type="button"
             onClick={onBack}
-            className="rounded-lg bg-white px-4 py-2 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50"
+            className="rounded-lg bg-white px-4 py-2 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-800"
           >
             {t('publicBooking.back')}
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-zinc-400"
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-zinc-400 dark:disabled:bg-zinc-700 dark:disabled:text-zinc-500"
           >
             {submitting ? t('publicBooking.submitting') : t('publicBooking.details.submit')}
           </button>
@@ -822,13 +850,13 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="text-sm font-medium text-zinc-700">
+      <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
         {label}
-        {required ? <span className="ml-1 text-red-500">*</span> : null}
+        {required ? <span className="ml-1 text-red-500 dark:text-red-400">*</span> : null}
       </span>
       <div className="mt-1">{children}</div>
-      {hint ? <p className="mt-1 text-xs text-zinc-500">{hint}</p> : null}
-      {error ? <p className="mt-1 text-sm text-red-600">{error}</p> : null}
+      {hint ? <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
+      {error ? <p className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
     </label>
   );
 }
@@ -853,12 +881,12 @@ function Consent({
           type="checkbox"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
-          className="mt-1 h-4 w-4 rounded border-zinc-300 text-brand-600 focus:ring-brand-500"
+          className="mt-1 h-4 w-4 rounded border-zinc-300 text-brand-600 focus:ring-brand-500 dark:border-zinc-600 dark:bg-zinc-800"
         />
-        <span className="text-sm text-zinc-700">{label}</span>
+        <span className="text-sm text-zinc-700 dark:text-zinc-200">{label}</span>
       </label>
-      {hint ? <p className="ml-6 text-xs text-zinc-500">{hint}</p> : null}
-      {error ? <p className="ml-6 text-sm text-red-600">{error}</p> : null}
+      {hint ? <p className="ml-6 text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
+      {error ? <p className="ml-6 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
     </div>
   );
 }
@@ -869,16 +897,14 @@ function Consent({
 
 function StepSuccess({
   result,
-  locale,
   onNew,
 }: {
   result: PublicBookingCreatedResponse;
-  locale: string;
   onNew: () => void;
 }) {
   const { t } = useTranslation();
-  const cancelUrl = `/crm/rezerwacja/anuluj/${result.cancelToken}`;
-  const rescheduleUrl = `/crm/rezerwacja/przesun/${result.cancelToken}`;
+  const cancelUrl = `/rezerwacja/anuluj/${result.cancelToken}`;
+  const rescheduleUrl = `/rezerwacja/przesun/${result.cancelToken}`;
   const fullCancel = `${window.location.origin}${cancelUrl}`;
 
   // Auto-scroll do góry przy wejściu na success.
@@ -888,65 +914,65 @@ function StepSuccess({
 
   return (
     <section className="space-y-6">
-      <div className="rounded-lg bg-emerald-50 p-6 ring-1 ring-emerald-300">
-        <h1 className="text-2xl font-semibold text-emerald-900">
+      <div className="rounded-lg bg-emerald-50 p-6 ring-1 ring-emerald-300 dark:bg-emerald-950/40 dark:ring-emerald-800">
+        <h1 className="text-2xl font-semibold text-emerald-900 dark:text-emerald-200">
           {t('publicBooking.success.title')}
         </h1>
-        <p className="mt-1 text-sm text-emerald-800">{t('publicBooking.success.subtitle')}</p>
+        <p className="mt-1 text-sm text-emerald-800 dark:text-emerald-300">{t('publicBooking.success.subtitle')}</p>
       </div>
 
-      <dl className="space-y-3 rounded-lg bg-white p-4 ring-1 ring-zinc-200">
+      <dl className="space-y-3 rounded-lg bg-white p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
         <div className="flex justify-between gap-3">
-          <dt className="text-sm text-zinc-500">{t('publicBooking.success.when')}</dt>
-          <dd className="text-sm font-medium text-zinc-900">
-            {formatDateTime(result.startAt, locale)}
+          <dt className="text-sm text-zinc-500 dark:text-zinc-400">{t('publicBooking.success.when')}</dt>
+          <dd className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+            {formatDateTime(result.startAt)}
           </dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="text-sm text-zinc-500">{t('publicBooking.success.who')}</dt>
-          <dd className="text-sm font-medium text-zinc-900">
+          <dt className="text-sm text-zinc-500 dark:text-zinc-400">{t('publicBooking.success.who')}</dt>
+          <dd className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
             {result.employee.firstName} {result.employee.lastName}
           </dd>
         </div>
         <div>
-          <dt className="text-sm text-zinc-500">{t('publicBooking.success.what')}</dt>
+          <dt className="text-sm text-zinc-500 dark:text-zinc-400">{t('publicBooking.success.what')}</dt>
           <dd className="mt-1">
-            <ul className="space-y-1 text-sm text-zinc-800">
+            <ul className="space-y-1 text-sm text-zinc-800 dark:text-zinc-200">
               {result.services.map((s) => (
                 <li key={s.id} className="flex justify-between gap-3">
                   <span>{s.name}</span>
-                  <span>{formatPrice(s.price)} zł</span>
+                  <span>{formatPriceWithCurrency(s.price)}</span>
                 </li>
               ))}
             </ul>
           </dd>
         </div>
-        <div className="flex justify-between gap-3 border-t border-zinc-100 pt-3">
-          <dt className="text-sm font-medium text-zinc-900">{t('publicBooking.success.total')}</dt>
-          <dd className="text-sm font-semibold text-zinc-900">
-            {formatPrice(result.totalPrice)} zł · {result.totalDuration} min
+        <div className="flex justify-between gap-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+          <dt className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{t('publicBooking.success.total')}</dt>
+          <dd className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            {formatPriceWithCurrency(result.totalPrice)} · {result.totalDuration} min
           </dd>
         </div>
       </dl>
 
-      <div className="rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200">
-        <h2 className="text-sm font-medium text-zinc-900">
+      <div className="rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200 dark:bg-zinc-900/50 dark:ring-zinc-800">
+        <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
           {t('publicBooking.success.linkTitle')}
         </h2>
-        <p className="mt-1 text-xs text-zinc-500">{t('publicBooking.success.linkHint')}</p>
-        <div className="mt-3 break-all rounded-md bg-white px-3 py-2 font-mono text-xs text-zinc-700 ring-1 ring-zinc-200">
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('publicBooking.success.linkHint')}</p>
+        <div className="mt-3 break-all rounded-md bg-white px-3 py-2 font-mono text-xs text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-950 dark:text-zinc-300 dark:ring-zinc-800">
           {fullCancel}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <a
             href={rescheduleUrl}
-            className="rounded-md bg-white px-3 py-2 text-sm text-brand-700 ring-1 ring-brand-300 hover:bg-brand-50"
+            className="rounded-md bg-white px-3 py-2 text-sm text-brand-700 ring-1 ring-brand-300 hover:bg-brand-50 dark:bg-zinc-900 dark:text-brand-300 dark:ring-brand-800 dark:hover:bg-brand-950/40"
           >
             {t('publicBooking.success.linkReschedule')}
           </a>
           <a
             href={cancelUrl}
-            className="rounded-md bg-white px-3 py-2 text-sm text-zinc-700 ring-1 ring-zinc-300 hover:bg-zinc-50"
+            className="rounded-md bg-white px-3 py-2 text-sm text-zinc-700 ring-1 ring-zinc-300 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-800"
           >
             {t('publicBooking.success.linkCancel')}
           </a>
@@ -957,7 +983,7 @@ function StepSuccess({
         <button
           type="button"
           onClick={onNew}
-          className="rounded-lg bg-white px-4 py-2 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50"
+          className="rounded-lg bg-white px-4 py-2 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-800"
         >
           {t('publicBooking.success.newBooking')}
         </button>

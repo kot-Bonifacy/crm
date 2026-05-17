@@ -59,14 +59,6 @@ export type NotificationType = z.infer<typeof NotificationTypeSchema>;
 export const NotificationStatusSchema = z.enum(['PENDING', 'SENT', 'FAILED']);
 export type NotificationStatus = z.infer<typeof NotificationStatusSchema>;
 
-/**
- * Język komunikacji klienta (Faza 10). Klient wybiera język UI portalu
- * publicznego — zapisujemy to w `Client.locale`. Szablon SMS/email
- * dobierany wg tej wartości.
- */
-export const LocaleSchema = z.enum(['PL', 'EN']);
-export type Locale = z.infer<typeof LocaleSchema>;
-
 // ---------------------------------------------------------------------
 // Wspólne typy odpowiedzi
 // ---------------------------------------------------------------------
@@ -337,13 +329,6 @@ export const ClientCreateSchema = z.object({
   email: emailOptionalSchema,
   marketingConsent: z.boolean().optional().default(false),
   rodoConsent: z.boolean().optional().default(false),
-  /**
-   * Faza 12: język komunikacji ustawiony przez staff. Default PL.
-   * Public booking ustawia to z języka UI portalu (Faza 10), staff ręcznie
-   * w formularzu klienta. Wartość czytana przy renderowaniu szablonów
-   * SMS/email (notifications/templates.ts).
-   */
-  locale: LocaleSchema.optional(),
 });
 export type ClientCreateRequest = z.infer<typeof ClientCreateSchema>;
 
@@ -355,7 +340,6 @@ export const ClientUpdateSchema = z
     email: emailOptionalSchema,
     marketingConsent: z.boolean().optional(),
     rodoConsent: z.boolean().optional(),
-    locale: LocaleSchema.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Brak pól do zaktualizowania.' });
 export type ClientUpdateRequest = z.infer<typeof ClientUpdateSchema>;
@@ -376,7 +360,6 @@ export type ClientListItem = {
   email: string | null;
   marketingConsent: boolean;
   rodoConsent: boolean;
-  locale: Locale;
   anonymizedAt: string | null;
   appointmentsCount: number;
   /**
@@ -398,7 +381,6 @@ export type ClientDetail = {
   marketingConsent: boolean;
   rodoConsent: boolean;
   rodoConsentAt: string | null;
-  locale: Locale;
   anonymizedAt: string | null;
   /**
    * Faza 18: pełna główna notatka klienta — widoczna gdy viewer ma uprawnienia
@@ -665,6 +647,48 @@ export const AppointmentCancelSchema = z.object({
 export type AppointmentCancelRequest = z.infer<typeof AppointmentCancelSchema>;
 
 /**
+ * POST /appointments/:id/complete — Faza 19.
+ *
+ * `force=true` pozwala ADMIN-owi obejść próg OVERDUE_COMPLETION_DAYS
+ * (domyślnie 30 dni od `startAt`). Inne role nigdy nie mogą obejść —
+ * `force` ignorowane dla nie-ADMIN-a (backend i tak zwróci 409, ale
+ * walidacja jest defensywna: ostatecznie decyduje backend).
+ *
+ * Body może być w ogóle pominięte (`POST /complete` bez payloadu) — wtedy
+ * jak dotąd, dla wizyt <30 dni działa identycznie.
+ */
+export const AppointmentCompleteSchema = z
+  .object({
+    force: z.boolean().optional(),
+  })
+  .optional()
+  .default({});
+export type AppointmentCompleteRequest = z.infer<typeof AppointmentCompleteSchema>;
+
+/**
+ * GET /appointments/overdue — lista wizyt BOOKED/CONFIRMED, których
+ * `startAt < now`, czyli wizyt do zatwierdzenia (pracownik zapomniał kliknąć
+ * „Zakończ" po fakcie).
+ *
+ * Scope per rola:
+ *   - EMPLOYEE: tylko własne (filtr po viewer.id, parametr `employeeId`
+ *     ignorowany).
+ *   - RECEPTION / ADMIN: wszystkie pracowników, opcjonalny filtr `employeeId`.
+ *
+ * Sortowanie: `startAt asc` (najstarsze zaległości na górze — żeby nie
+ * przeoczyć kart lojalnościowych z dawnymi wizytami).
+ */
+export const OverdueAppointmentsQuerySchema = z.object({
+  employeeId: z.coerce.number().int().positive().optional(),
+});
+export type OverdueAppointmentsQuery = z.infer<typeof OverdueAppointmentsQuerySchema>;
+
+/** GET /appointments/overdue/count — lekki licznik dla badge w sidebarze. */
+export type OverdueCount = {
+  count: number;
+};
+
+/**
  * GET /appointments?from&to&employeeId&clientId&status
  * - from/to: dni kalendarzowe ("YYYY-MM-DD"), interpretowane jako
  *   [from 00:00, to 23:59:59.999] w strefie procesu. Domyślnie:
@@ -748,8 +772,13 @@ export type AppointmentItem = {
   totalDuration: number;
   cancelledAt: string | null;
   cancelledReason: string | null;
-  createdAt: string;
-  updatedAt: string;
+  /**
+   * Faza 19 — moment kliknięcia "Zakończ" (zapis przy przejściu na COMPLETED).
+   * `null` dla wizyt aktywnych / anulowanych / no-show. Używane do okna 24h
+   * w którym AUTOR (`completedById`) może cofnąć status (ADMIN bez limitu).
+   */
+  completedAt: string | null;
+  completedById: number | null;
   client: AppointmentClientSummary;
   employee: AppointmentEmployeeSummary;
   services: AppointmentServiceSnapshot[];
@@ -962,12 +991,6 @@ export const PublicBookingClientSchema = z.object({
     .boolean()
     .refine((v) => v === true, 'Wymagana jest zgoda na komunikację SMS.'),
   marketingConsent: z.boolean().optional().default(false),
-  /**
-   * Faza 10 — język komunikacji. Frontend wysyła bieżący język UI portalu
-   * (i18next.language). Backend zapisuje do `Client.locale`. Brak pola
-   * → fallback "PL" przy upserte.
-   */
-  locale: LocaleSchema.optional(),
 });
 export type PublicBookingClient = z.infer<typeof PublicBookingClientSchema>;
 
@@ -1089,10 +1112,8 @@ export type NotificationProvidersStatus = {
   sms: {
     provider: 'mock' | 'smsapi' | 'gsm';
     active: boolean; // mock = false, smsapi/gsm z poprawnym configiem = true
-    pricingNotePl: string;
-    pricingNoteEn: string;
-    activationNotePl: string;
-    activationNoteEn: string;
+    pricingNote: string;
+    activationNote: string;
   };
   email: {
     provider: 'mock' | 'smtp';
@@ -1653,3 +1674,4 @@ export type ClientMainNotePreview = {
   lastEditedBy: ClientMainNoteUserSummary;
   lastEditedAt: string; // ISO
 };
+

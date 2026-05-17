@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { DayPicker } from 'react-day-picker';
-import { enUS, pl } from 'date-fns/locale';
+import { pl } from 'date-fns/locale';
 import 'react-day-picker/style.css';
 
 /**
@@ -25,8 +24,8 @@ function parseLocalDate(iso: string): Date {
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
-function formatDateLong(isoDate: string, locale: string): string {
-  return parseLocalDate(isoDate).toLocaleDateString(locale, {
+function formatDateLong(isoDate: string): string {
+  return parseLocalDate(isoDate).toLocaleDateString('pl-PL', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -50,7 +49,6 @@ export type DatePickerPopoverProps = {
 const MAX_BOOKING_HORIZON_DAYS = 60;
 
 export function DatePickerPopover({ value, onChange, label, minDate, maxDate }: DatePickerPopoverProps) {
-  const { i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -79,7 +77,6 @@ export function DatePickerPopover({ value, onChange, label, minDate, maxDate }: 
     m.setDate(m.getDate() + MAX_BOOKING_HORIZON_DAYS);
     return m;
   })();
-  const dpLocale = i18n.language.startsWith('pl') ? pl : enUS;
 
   return (
     <div ref={popoverRef} className="relative">
@@ -88,14 +85,14 @@ export function DatePickerPopover({ value, onChange, label, minDate, maxDate }: 
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="group relative flex w-full items-center justify-between gap-4 rounded-lg bg-white p-6 text-left ring-1 ring-zinc-200 transition hover:bg-brand-50 hover:ring-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        className="group relative flex w-full items-center justify-between gap-4 rounded-lg bg-white p-6 text-left ring-1 ring-zinc-200 transition hover:bg-brand-50 hover:ring-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-zinc-900 dark:ring-zinc-700 dark:hover:bg-brand-900/30 dark:hover:ring-brand-400"
       >
         <div>
-          <span className="block text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <span className="block text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
             {label}
           </span>
-          <span className="mt-1 block text-xl font-semibold text-zinc-900 first-letter:uppercase lg:text-2xl">
-            {formatDateLong(value, i18n.language)}
+          <span className="mt-1 block text-xl font-semibold text-zinc-900 first-letter:uppercase dark:text-zinc-100 lg:text-2xl">
+            {formatDateLong(value)}
           </span>
         </div>
         <svg
@@ -104,7 +101,7 @@ export function DatePickerPopover({ value, onChange, label, minDate, maxDate }: 
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"
-          className="h-7 w-7 shrink-0 text-zinc-400 transition group-hover:text-brand-500 lg:h-8 lg:w-8"
+          className="h-7 w-7 shrink-0 text-zinc-400 transition group-hover:text-brand-500 dark:text-zinc-500 dark:group-hover:text-brand-400 lg:h-8 lg:w-8"
           aria-hidden="true"
         >
           <path
@@ -119,20 +116,20 @@ export function DatePickerPopover({ value, onChange, label, minDate, maxDate }: 
         <div
           role="dialog"
           aria-label={label}
-          className="absolute left-1/2 z-30 mt-2 w-max -translate-x-1/2 rounded-xl bg-white p-3 shadow-xl ring-1 ring-zinc-200 lg:p-4"
+          className="absolute left-1/2 z-30 mt-2 w-max -translate-x-1/2 rounded-xl bg-white p-3 shadow-xl ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-700 lg:p-4"
         >
           <DayPicker
             className="rdp-large"
             mode="single"
+            required
             selected={parseLocalDate(value)}
-            month={parseLocalDate(value)}
+            defaultMonth={parseLocalDate(value)}
             onSelect={(d) => {
-              if (!d) return;
-              onChange(toLocalISODate(d));
+              if (d) onChange(toLocalISODate(d));
               setOpen(false);
             }}
             disabled={[{ before: minD }, { after: maxD }]}
-            locale={dpLocale}
+            locale={pl}
             showOutsideDays
             weekStartsOn={1}
             fixedWeeks

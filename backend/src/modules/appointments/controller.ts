@@ -1,10 +1,13 @@
 import type { Request, Response } from 'express';
 import type {
   AppointmentCancelRequest,
+  AppointmentCompleteRequest,
   AppointmentCreateRequest,
   AppointmentItem,
   AppointmentListQuery,
   AppointmentUpdateRequest,
+  OverdueAppointmentsQuery,
+  OverdueCount,
 } from '@crm/shared';
 import { BadRequestError, UnauthorizedError } from '../../utils/errors.js';
 import { ipFromReq } from '../../utils/audit.js';
@@ -71,7 +74,18 @@ export async function postComplete(
   req: Request,
   res: Response<AppointmentItem>,
 ): Promise<void> {
-  const item = await service.complete(parseId(req), actor(req));
+  const body = (req.body as AppointmentCompleteRequest | undefined) ?? {};
+  const item = await service.complete(parseId(req), actor(req), {
+    force: body.force ?? false,
+  });
+  res.json(item);
+}
+
+export async function postUncomplete(
+  req: Request,
+  res: Response<AppointmentItem>,
+): Promise<void> {
+  const item = await service.uncomplete(parseId(req), actor(req));
   res.json(item);
 }
 
@@ -81,4 +95,28 @@ export async function postNoShow(
 ): Promise<void> {
   const item = await service.markNoShow(parseId(req), actor(req));
   res.json(item);
+}
+
+export async function getOverdue(
+  req: Request,
+  res: Response<AppointmentItem[]>,
+): Promise<void> {
+  if (!req.user) throw new UnauthorizedError();
+  const items = await service.listOverdue(
+    req.query as unknown as OverdueAppointmentsQuery,
+    { id: req.user.id, role: req.user.role },
+  );
+  res.json(items);
+}
+
+export async function getOverdueCount(
+  req: Request,
+  res: Response<OverdueCount>,
+): Promise<void> {
+  if (!req.user) throw new UnauthorizedError();
+  const result = await service.countOverdue({
+    id: req.user.id,
+    role: req.user.role,
+  });
+  res.json(result);
 }

@@ -1,9 +1,11 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import {
   AppointmentCancelSchema,
+  AppointmentCompleteSchema,
   AppointmentCreateSchema,
   AppointmentListQuerySchema,
   AppointmentUpdateSchema,
+  OverdueAppointmentsQuerySchema,
 } from '@crm/shared';
 import { authenticate } from '../../middleware/authenticate.js';
 import { validate } from '../../middleware/validate.js';
@@ -25,6 +27,18 @@ appointmentsRouter.get(
   '/',
   validate(AppointmentListQuerySchema, 'query'),
   wrap(controller.getList),
+);
+
+// Faza 19 — zaległe wizyty (BOOKED/CONFIRMED z przeszłości).
+// Te routes MUSZĄ być przed `/:id`, inaczej express dopasuje "overdue" do `:id`.
+appointmentsRouter.get(
+  '/overdue/count',
+  wrap(controller.getOverdueCount),
+);
+appointmentsRouter.get(
+  '/overdue',
+  validate(OverdueAppointmentsQuerySchema, 'query'),
+  wrap(controller.getOverdue),
 );
 
 appointmentsRouter.get('/:id', wrap(controller.getOne));
@@ -49,7 +63,12 @@ appointmentsRouter.post(
   wrap(controller.postCancel),
 );
 
-appointmentsRouter.post('/:id/complete', wrap(controller.postComplete));
+appointmentsRouter.post(
+  '/:id/complete',
+  validate(AppointmentCompleteSchema),
+  wrap(controller.postComplete),
+);
+appointmentsRouter.post('/:id/uncomplete', wrap(controller.postUncomplete));
 appointmentsRouter.post('/:id/no-show', wrap(controller.postNoShow));
 
 // Notatki w obrębie wizyty (Faza 8). Sub-router współdzieli auth z parentem,

@@ -301,3 +301,31 @@ export async function recordCompletedVisit(
     },
   });
 }
+
+/**
+ * Faza 19 — rollback inkrementu przy cofnięciu COMPLETED. Wołany w tej
+ * samej transakcji co update statusu COMPLETED → CONFIRMED, żeby zachować
+ * spójność z `recordCompletedVisit`.
+ *
+ * Clamp do zera: jeśli karta byłaby ujemna (np. ktoś manualnie zmienił
+ * licznik w bazie albo wizyta została stworzona przed wdrożeniem F15
+ * i `totalSpent` był ustawiany poza całym tym mechanizmem), zatrzymujemy
+ * się na 0 zamiast wpadać w wartości ujemne — księgowo bezsensowne, ale
+ * też nie wywracamy aplikacji.
+ */
+export async function rollbackCompletedVisit(
+  tx: Prisma.TransactionClient,
+  appointment: { clientId: number; totalPrice: Prisma.Decimal },
+): Promise<void> {
+  const card = await getOrCreateCard(appointment.clientId, tx);
+  const nextVisits = Math.max(0, card.visitsCount - 1);
+  const nextTotalRaw = card.totalSpent.sub(appointment.totalPrice);
+  const nextTotal = nextTotalRaw.lessThan(0) ? new Prisma.Decimal(0) : nextTotalRaw;
+  await tx.loyaltyCard.update({
+    where: { id: card.id },
+    data: {
+      visitsCount: nextVisits,
+      totalSpent: nextTotal,
+    },
+  });
+}

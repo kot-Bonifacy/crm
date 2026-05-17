@@ -14,6 +14,12 @@ import bcrypt from 'bcrypt';
 const dbFile = resolve(process.cwd(), 'prisma', 'test.db');
 const uploadsDir = resolve(process.cwd(), 'tmp', 'test-uploads');
 
+// Twardo wymuszamy izolowaną bazę testową. BEZ tego Prisma czyta DATABASE_URL
+// z `.env` (file:./dev.db) i testy piszą do dev-bazy — dokładnie ten bug
+// zaśmiecił dev.db 2026-05-16. Override musi nastąpić PRZED `prisma migrate deploy`
+// oraz PRZED jakimkolwiek importem `../infra/prisma.js`.
+process.env.DATABASE_URL = `file:${dbFile}`;
+
 export default async function setup(): Promise<void> {
   try {
     rmSync(dbFile, { force: true });
@@ -32,7 +38,7 @@ export default async function setup(): Promise<void> {
 
   execSync('npx prisma migrate deploy', {
     stdio: 'inherit',
-    env: { ...process.env },
+    env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL },
   });
 
   const { prisma } = await import('../infra/prisma.js');

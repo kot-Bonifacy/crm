@@ -4,17 +4,15 @@ import react from '@vitejs/plugin-react';
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
-  base: '/crm/',
+  base: '/',
   server: {
     host: '0.0.0.0',
     port: 5173,
     proxy: {
-      // W trybie dev frontend pod /crm/ wola API pod /crm/api,
-      // a Vite proxuje to do backendu (port 5000), strippujac '/crm'.
-      '/crm/api': {
+      // SPA pod '/' woła API pod '/api'; Vite proxuje do backendu (5000) bez rewrite.
+      '/api': {
         target: 'http://localhost:5000',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/crm/, ''),
       },
     },
   },

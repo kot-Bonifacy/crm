@@ -11,7 +11,7 @@ import {
 import { ServiceFormModal } from './ServiceFormModal';
 
 export function ServicesPage(): ReactNode {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [activeFilter, setActiveFilter] = useState<ServiceListFilter['active']>('true');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -40,12 +40,12 @@ export function ServicesPage(): ReactNode {
 
   const priceFmt = useMemo(
     () =>
-      new Intl.NumberFormat(i18n.language === 'en' ? 'en-GB' : 'pl-PL', {
+      new Intl.NumberFormat('pl-PL', {
         style: 'currency',
         currency: 'PLN',
         minimumFractionDigits: 2,
       }),
-    [i18n.language],
+    [],
   );
 
   const onCreate = () => {

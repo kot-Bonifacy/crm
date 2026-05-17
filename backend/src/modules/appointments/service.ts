@@ -17,8 +17,10 @@ import { logger } from '../../infra/logger.js';
 import { prisma } from '../../infra/prisma.js';
 import {
   recordCompletedVisit,
+  rollbackCompletedVisit,
   snapshotLoyaltyForCreate,
 } from '../loyalty/service.js';
+import { env } from '../../config/env.js';
 import {
   enqueueAppointmentCancelled,
   enqueueBookingCreated,
@@ -127,8 +129,8 @@ function toItem(r: AppointmentRowFull): AppointmentItem {
     totalDuration: r.totalDuration,
     cancelledAt: r.cancelledAt?.toISOString() ?? null,
     cancelledReason: r.cancelledReason,
-    createdAt: r.createdAt.toISOString(),
-    updatedAt: r.updatedAt.toISOString(),
+    completedAt: r.completedAt?.toISOString() ?? null,
+    completedById: r.completedById,
     client: {
       id: r.client.id,
       firstName: r.client.firstName,
@@ -781,7 +783,11 @@ export async function cancel(
   return toItem(updated);
 }
 
-export async function complete(id: number, ctx: ActorCtx): Promise<AppointmentItem> {
+export async function complete(
+  id: number,
+  ctx: ActorCtx,
+  options: { force?: boolean } = {},
+): Promise<AppointmentItem> {
   const current = await prisma.appointment.findUnique({ where: { id } });
   if (!current) throw new NotFoundError('Wizyta nie istnieje.');
   if (current.status === 'COMPLETED') {
@@ -794,15 +800,51 @@ export async function complete(id: number, ctx: ActorCtx): Promise<AppointmentIt
     throw new ForbiddenError('Pracownik może zakończyć tylko własne wizyty.');
   }
 
-  // Faza 15: update statusu + inkrement karty lojalnościowej w jednej
-  // transakcji. Idempotencja: complete() rzuca 409 jeśli status już
-  // COMPLETED, więc podwójne wywołanie nie zwiększy `visitsCount` dwa razy.
-  // Klient zanonimizowany — nadal liczymy wizytę (jeśli już istniała),
-  // bo karta zostaje (decyzja F15: zachowujemy LoyaltyCard po anonimizacji).
+  // Faza 19 — walidacja zaległości. Wizyta starsza niż OVERDUE_COMPLETION_DAYS
+  // od `startAt` może być zatwierdzona TYLKO przez ADMIN-a z flagą force=true
+  // (wentyl bezpieczeństwa, decyzja użytkownika). EMPLOYEE/RECEPTION dostają
+  // 409 z details: { ageInDays, threshold } — frontend renderuje "poproś admina".
+  const ageMs = Date.now() - current.startAt.getTime();
+  const ageInDays = Math.floor(ageMs / 86_400_000);
+  const threshold = env.OVERDUE_COMPLETION_DAYS;
+  const isOverdue = ageInDays > threshold;
+  const force = options.force ?? false;
+
+  if (isOverdue) {
+    if (ctx.actorRole !== 'ADMIN') {
+      throw new ConflictError(
+        `Wizyta sprzed ${ageInDays} dni może być zatwierdzona tylko przez administratora.`,
+        {
+          code: 'OVERDUE_COMPLETION',
+          ageInDays,
+          threshold,
+        },
+      );
+    }
+    if (!force) {
+      throw new ConflictError(
+        `Wizyta sprzed ${ageInDays} dni — wymaga potwierdzenia (force=true).`,
+        {
+          code: 'OVERDUE_COMPLETION',
+          ageInDays,
+          threshold,
+        },
+      );
+    }
+  }
+
+  // Faza 15 + 19: update statusu + zapis completedAt/completedById +
+  // inkrement karty lojalnościowej w jednej transakcji.
+  // Klient zanonimizowany — nadal liczymy wizytę (decyzja F15: karta
+  // zostaje po anonimizacji).
   const updated = await prisma.$transaction(async (tx) => {
     const upd = await tx.appointment.update({
       where: { id },
-      data: { status: 'COMPLETED' },
+      data: {
+        status: 'COMPLETED',
+        completedAt: new Date(),
+        completedById: ctx.actorId,
+      },
       include: buildAppointmentInclude({ id: ctx.actorId, role: ctx.actorRole }),
     });
     await recordCompletedVisit(tx, {
@@ -818,10 +860,153 @@ export async function complete(id: number, ctx: ActorCtx): Promise<AppointmentIt
     entity: 'Appointment',
     entityId: String(id),
     ip: ctx.ip,
-    metadata: { employeeId: current.employeeId },
+    metadata: {
+      employeeId: current.employeeId,
+      ageInDays,
+      forced: force,
+      overdue: isOverdue,
+    },
   });
 
   return toItem(updated);
+}
+
+/**
+ * Faza 19 — cofnięcie statusu COMPLETED. Pełny rollback w transakcji:
+ *   - status: COMPLETED → CONFIRMED (wizyta była już raz potwierdzona
+ *     przez fakt zakończenia, BOOKED byłby regresją),
+ *   - czyść completedAt / completedById,
+ *   - decrement LoyaltyCard.visitsCount i totalSpent o tę wizytę.
+ *
+ * RBAC:
+ *   - autor (ten kto wcześniej kliknął „Zakończ") w oknie
+ *     UNCOMPLETE_WINDOW_HOURS od `completedAt`,
+ *   - ADMIN bez limitu czasowego,
+ *   - inni — 403.
+ *
+ * Snapshot zniżki w pozycjach AppointmentService NIE jest modyfikowany —
+ * to świadoma decyzja Fazy 15 (snapshot frozen). Tier klienta w przyszłych
+ * wizytach przeliczy się automatycznie z aktualnego `visitsCount`.
+ */
+export async function uncomplete(id: number, ctx: ActorCtx): Promise<AppointmentItem> {
+  const current = await prisma.appointment.findUnique({ where: { id } });
+  if (!current) throw new NotFoundError('Wizyta nie istnieje.');
+  if (current.status !== 'COMPLETED') {
+    throw new ConflictError('Tylko zakończona wizyta może być cofnięta.');
+  }
+
+  const isAdmin = ctx.actorRole === 'ADMIN';
+  const isAuthor =
+    current.completedById !== null && current.completedById === ctx.actorId;
+
+  if (!isAdmin && !isAuthor) {
+    throw new ForbiddenError(
+      'Cofnąć zatwierdzenie może tylko autor (w 24h) lub administrator.',
+    );
+  }
+
+  // Autor: tylko w oknie UNCOMPLETE_WINDOW_HOURS od completedAt.
+  if (!isAdmin && isAuthor) {
+    if (!current.completedAt) {
+      // Edge-case: COMPLETED bez completedAt — wizyta sprzed F19. Tylko
+      // ADMIN może to cofnąć (autor nieznany / okno nieliczalne).
+      throw new ForbiddenError(
+        'Wizyta sprzed Fazy 19 — cofnąć może tylko administrator.',
+      );
+    }
+    const elapsedMs = Date.now() - current.completedAt.getTime();
+    const limitMs = env.UNCOMPLETE_WINDOW_HOURS * 3_600_000;
+    if (elapsedMs > limitMs) {
+      throw new ConflictError(
+        `Minęło ${env.UNCOMPLETE_WINDOW_HOURS}h od zatwierdzenia — cofnąć może już tylko administrator.`,
+        {
+          code: 'UNCOMPLETE_OUT_OF_WINDOW',
+          windowHours: env.UNCOMPLETE_WINDOW_HOURS,
+        },
+      );
+    }
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const upd = await tx.appointment.update({
+      where: { id },
+      data: {
+        status: 'CONFIRMED',
+        completedAt: null,
+        completedById: null,
+      },
+      include: buildAppointmentInclude({ id: ctx.actorId, role: ctx.actorRole }),
+    });
+    await rollbackCompletedVisit(tx, {
+      clientId: upd.clientId,
+      totalPrice: upd.totalPrice,
+    });
+    return upd;
+  });
+
+  await audit({
+    userId: ctx.actorId,
+    action: 'appointment.uncomplete',
+    entity: 'Appointment',
+    entityId: String(id),
+    ip: ctx.ip,
+    metadata: {
+      employeeId: current.employeeId,
+      previousCompletedById: current.completedById,
+      previousCompletedAt: current.completedAt?.toISOString() ?? null,
+      byAdmin: isAdmin,
+    },
+  });
+
+  return toItem(updated);
+}
+
+/**
+ * Faza 19 — lista zaległych wizyt (BOOKED/CONFIRMED z `startAt < now`).
+ *
+ * Scope per rola (zgodnie z matrycą RBAC):
+ *   - EMPLOYEE: tylko własne (parametr `employeeId` ignorowany),
+ *   - RECEPTION/ADMIN: wszystkie, opcjonalny filtr po `employeeId`.
+ *
+ * Sortowanie `startAt asc` — najstarsze na górze (żeby pracownik nie
+ * przeoczył kart lojalnościowych z dawnymi wizytami).
+ */
+export async function listOverdue(
+  query: { employeeId?: number },
+  viewer: { id: number; role: Role },
+): Promise<AppointmentItem[]> {
+  const where: Prisma.AppointmentWhereInput = {
+    status: { in: ['BOOKED', 'CONFIRMED'] },
+    startAt: { lt: new Date() },
+  };
+  if (viewer.role === 'EMPLOYEE') {
+    where.employeeId = viewer.id;
+  } else if (query.employeeId !== undefined) {
+    where.employeeId = query.employeeId;
+  }
+
+  const rows = await prisma.appointment.findMany({
+    where,
+    include: buildAppointmentInclude(viewer),
+    orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+  });
+  return rows.map(toItem);
+}
+
+/** Faza 19 — lekki licznik dla badge w sidebarze (polling co 60 s). */
+export async function countOverdue(viewer: {
+  id: number;
+  role: Role;
+}): Promise<{ count: number }> {
+  const where: Prisma.AppointmentWhereInput = {
+    status: { in: ['BOOKED', 'CONFIRMED'] },
+    startAt: { lt: new Date() },
+  };
+  if (viewer.role === 'EMPLOYEE') {
+    where.employeeId = viewer.id;
+  }
+  const count = await prisma.appointment.count({ where });
+  return { count };
 }
 
 export async function markNoShow(id: number, ctx: ActorCtx): Promise<AppointmentItem> {

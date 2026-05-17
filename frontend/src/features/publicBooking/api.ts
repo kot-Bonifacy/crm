@@ -16,7 +16,7 @@ import type {
   PublicServiceItem,
 } from '@crm/shared';
 
-const baseURL = import.meta.env.VITE_API_BASE_URL ?? '/crm/api';
+const baseURL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
 export const publicApi = axios.create({
   baseURL: `${baseURL}/public`,

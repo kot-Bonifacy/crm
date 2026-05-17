@@ -148,14 +148,6 @@ export function ClientsPage(): ReactNode {
                         {c.firstName}
                         {c.lastName ? ` ${c.lastName}` : ''}
                       </Link>
-                      {c.locale === 'EN' && (
-                        <span
-                          className="ml-2 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200"
-                          title={t('clients.localeBadgeTitle')}
-                        >
-                          {t('clients.localeBadge')}
-                        </span>
-                      )}
                       {isAnon && (
                         <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs text-zinc-600">
                           {t('clients.anonymized')}

@@ -15,6 +15,7 @@
     "commissionsRules": "Prowizje — reguły",
     "commissionsPayouts": "Prowizje — rozliczenie",
     "portfolio": "Portfolio",
+    "overdue": "Do zatwierdzenia",
     "comingSoon": "Wkrótce"
   },
   "auth": {
@@ -40,11 +41,6 @@
     "ADMIN": "Administrator",
     "RECEPTION": "Recepcja",
     "EMPLOYEE": "Pracownik"
-  },
-  "lang": {
-    "switchTo": "Zmień język",
-    "pl": "Polski",
-    "en": "English"
   },
   "common": {
     "save": "Zapisz",
@@ -109,8 +105,6 @@
     "empty": "Brak klientów dla wybranych kryteriów.",
     "anonymized": "zanonimizowany",
     "marketingShort": "Marketing",
-    "localeBadge": "EN",
-    "localeBadgeTitle": "Klient anglojęzyczny — powiadomienia po angielsku",
     "actions": {
       "add": "Dodaj klienta"
     },
@@ -141,11 +135,7 @@
       "rodoConsent": "Zgoda RODO zebrana",
       "rodoConsentHint": "Zaznacz jeśli klient zaakceptował przetwarzanie danych (np. ustnie lub na papierze).",
       "marketingConsent": "Zgoda marketingowa",
-      "marketingConsentHint": "Zaznacz jeśli klient zgodził się na komunikację promocyjną.",
-      "locale": "Język komunikacji",
-      "localeHint": "SMS-y i e-maile (potwierdzenia, przypomnienia) wysyłamy w wybranym języku.",
-      "localeOptionPl": "Polski",
-      "localeOptionEn": "English"
+      "marketingConsentHint": "Zaznacz jeśli klient zgodził się na komunikację promocyjną."
     },
     "detail": {
       "back": "Wróć do listy",
@@ -223,6 +213,8 @@
     "actions": {
       "add": "Nowa wizyta",
       "complete": "Zakończ",
+      "forceComplete": "Zatwierdź mimo wszystko",
+      "uncomplete": "Cofnij zakończenie",
       "noShow": "Nie przyszedł",
       "cancel": "Anuluj wizytę"
     },
@@ -271,7 +263,33 @@
       "askReason": "Powód anulowania (opcjonalnie):"
     },
     "complete": {
-      "confirm": "Oznaczyć wizytę jako zakończoną?"
+      "confirm": "Oznaczyć wizytę jako zakończoną?",
+      "confirmOverdue": "Wizyta sprzed {{days}} dni. Zatwierdzić mimo wszystko?",
+      "adminOnlyHint": "Wizyta sprzed {{days}} dni — tylko administrator może ją zatwierdzić.",
+      "overdueBlocked": "Wizyta sprzed {{days}} dni — poproś administratora o zatwierdzenie."
+    },
+    "uncomplete": {
+      "confirm": "Cofnięcie zakończenia odejmie 1 wizytę z karty lojalnościowej klienta i obniży totalSpent o {{amount}} zł. Kontynuować?",
+      "outOfWindow": "Minęło ponad {{hours}}h od zatwierdzenia — cofnąć może już tylko administrator."
+    },
+    "overdue": {
+      "title": "Wizyty do zatwierdzenia",
+      "subtitle": "Lista przeszłych wizyt, które wciąż mają status zarezerwowana lub potwierdzona — kliknij, żeby oznaczyć zakończenie, nieobecność lub anulować.",
+      "filterEmployee": "Pracownik:",
+      "empty": "Brak zaległych wizyt — wszystko zatwierdzone.",
+      "daysAgo": "{{count}} dni temu",
+      "daysAgo_one": "{{count}} dzień temu",
+      "daysAgo_few": "{{count}} dni temu",
+      "daysAgo_many": "{{count}} dni temu",
+      "adminOnlyHint": "Tylko admin",
+      "col": {
+        "dateTime": "Data i godzina",
+        "age": "Wiek",
+        "client": "Klient",
+        "employee": "Pracownik",
+        "services": "Usługi",
+        "price": "Cena"
+      }
     },
     "noShow": {
       "confirm": "Oznaczyć klienta jako nieobecnego?"
@@ -392,6 +410,10 @@
     "subtitle": "Studio Piękności · zarezerwuj wizytę w 4 krokach",
     "loginLink": "Zaloguj się do panelu",
     "publicLink": "Zarezerwuj wizytę online",
+    "theme": {
+      "toDark": "Włącz tryb nocny",
+      "toLight": "Włącz tryb jasny"
+    },
     "back": "Wstecz",
     "next": "Dalej",
     "submitting": "Wysyłanie…",
@@ -421,6 +443,7 @@
       "subtitle": "Wolne godziny w wybranym dniu.",
       "datePicker": "Data wizyty",
       "noSlots": "Brak wolnych terminów w tym dniu. Wybierz inny.",
+      "salonClosed": "W naszym salonie niedziele i poniedziałki są wolne. Wybierz inny dzień.",
       "withEmployee": "u {{name}}"
     },
     "details": {

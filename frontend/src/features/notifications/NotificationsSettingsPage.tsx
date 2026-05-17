@@ -9,9 +9,8 @@ import { useNotificationProviders } from './api';
  * (decyzja użytkownika 2026-05-09).
  */
 export function NotificationsSettingsPage(): ReactNode {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { data, isLoading, error } = useNotificationProviders();
-  const lang = i18n.language === 'en' ? 'en' : 'pl';
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -45,10 +44,10 @@ export function NotificationsSettingsPage(): ReactNode {
                   <ProviderBadge active={data.sms.active} provider={data.sms.provider} />
                 </div>
                 <p className="mt-2 text-sm text-amber-900">
-                  {lang === 'en' ? data.sms.activationNoteEn : data.sms.activationNotePl}
+                  {data.sms.activationNote}
                 </p>
                 <p className="mt-2 text-sm font-medium text-amber-900">
-                  {lang === 'en' ? data.sms.pricingNoteEn : data.sms.pricingNotePl}
+                  {data.sms.pricingNote}
                 </p>
                 <div className="mt-4 rounded-md bg-white/70 p-3 text-xs text-amber-900">
                   <div className="font-semibold">{t('settings.notifications.sms.howToActivate')}</div>

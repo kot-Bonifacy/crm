@@ -1,11 +1,11 @@
 /**
- * Dokleja prefix bazy SPA (`/crm`) do absolutnych ścieżek `/api/...`
- * zwracanych przez backend (np. `GalleryItem.imageUrl` z F16).
+ * Dokleja prefix bazy SPA (`import.meta.env.BASE_URL`) do absolutnych
+ * ścieżek `/api/...` zwracanych przez backend (np. `GalleryItem.imageUrl` z F16).
  *
  * Powód: backend trzyma URL bez prefixu (`/api/gallery/files/<uuid>.webp`).
- * SPA działa pod `/crm/`, a Vite proxy w dev oraz nginx-gateway w prod
- * obsługują tylko `/crm/api/...`. Bez prefixu przeglądarka traktuje
- * `/api/...` jako root-relative i nigdy nie dochodzi do backendu.
+ * Przy `base: '/'` w Vite (subdomena `crm.tatanga.eu`) helper jest no-op,
+ * ale zostawiamy go na przyszłość, gdyby aplikacja kiedyś znowu trafiła
+ * pod sub-path (np. `/crm/`).
  */
 export function assetUrl(url: string | null | undefined): string {
   if (!url) return '';

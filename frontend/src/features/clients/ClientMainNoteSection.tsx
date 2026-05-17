@@ -28,7 +28,7 @@ type Props = {
  * pozostałym członkom zespołu (sprzeczne z celem "widoczna przy obsłudze").
  */
 export function ClientMainNoteSection({ clientId, disabled = false }: Props): ReactNode {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { data: note, isLoading, error } = useClientMainNote(clientId);
   const upsert = useClientMainNoteUpsert(clientId);
@@ -104,7 +104,7 @@ export function ClientMainNoteSection({ clientId, disabled = false }: Props): Re
     setErrMsg(null);
   };
 
-  const dateFmt = new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-GB' : 'pl-PL', {
+  const dateFmt = new Intl.DateTimeFormat('pl-PL', {
     dateStyle: 'short',
     timeStyle: 'short',
   });

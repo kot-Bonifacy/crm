@@ -5,19 +5,18 @@
  *   - Email: subject + text + (opcjonalnie) HTML.
  *   - In-app: title + body.
  *
- * Wybór języka: PL/EN. Klient ma `Client.locale` ustawiony przy rezerwacji
- * publicznej. W panelu (STAFF_*) używamy stałego PL — pracownicy zawsze
- * pracują w locale UI panelu (decyzja Fazy 10).
+ * Język: PL (od 2026-05-17 system jest wyłącznie polskojęzyczny —
+ * patrz `memory/project_remove_en.md`).
  *
  * Treść zaakceptowana przez użytkownika 2026-05-09.
  */
 
-import type { Locale, NotificationType } from '@crm/shared';
+import type { NotificationType } from '@crm/shared';
 
 export type TemplateContext = {
   /** Imię klienta — wstawiane do email "Dzień dobry {firstName}". */
   clientFirstName: string;
-  /** "12.05.2026" / "12.05.2026" */
+  /** "12.05.2026" */
   date: string;
   /** "10:30" */
   time: string;
@@ -62,12 +61,8 @@ function ascii(s: string): string {
     .replace(/Ł/g, 'L');
 }
 
-/** Domknięcie "Pozdrawiamy/Best regards" do email — bez nadmiernego brand'u. */
-function emailSignaturePl(salonName: string): string {
+function emailSignature(salonName: string): string {
   return `\nPozdrawiamy,\n${salonName}`;
-}
-function emailSignatureEn(salonName: string): string {
-  return `\nKind regards,\n${salonName}`;
 }
 
 function htmlEscape(s: string): string {
@@ -101,7 +96,7 @@ function emailHtmlWrap(title: string, bodyHtml: string, salonName: string): stri
 // Renderery per typ
 // ---------------------------------------------------------------------
 
-function renderBookingConfirmationPl(ctx: TemplateContext): RenderedTemplate {
+function renderBookingConfirmation(ctx: TemplateContext): RenderedTemplate {
   const salon = ascii(ctx.salonName);
   const url = ctx.url ?? '';
   const smsText = `${salon}: potwierdzamy wizyte ${ctx.date} o ${ctx.time}, ${ascii(ctx.employeeName)}.${url ? ` Anuluj/przeloz: ${url}` : ''}`;
@@ -119,7 +114,7 @@ function renderBookingConfirmationPl(ctx: TemplateContext): RenderedTemplate {
   if (ctx.totalPrice) lines.push(`Cena: ${ctx.totalPrice} PLN`);
   if (ctx.totalDuration !== undefined) lines.push(`Czas trwania: ${ctx.totalDuration} min`);
   if (ctx.url) lines.push('', 'Aby anulować lub przełożyć wizytę, kliknij w link:', ctx.url);
-  lines.push(emailSignaturePl(ctx.salonName));
+  lines.push(emailSignature(ctx.salonName));
   const emailText = lines.join('\n');
 
   const bodyHtml = `<p>Dzień dobry <strong>${htmlEscape(ctx.clientFirstName)}</strong>,</p>
@@ -144,50 +139,7 @@ ${ctx.url ? `<p>Możesz anulować lub przełożyć wizytę: <a href="${ctx.url}"
   };
 }
 
-function renderBookingConfirmationEn(ctx: TemplateContext): RenderedTemplate {
-  const salon = ctx.salonName;
-  const url = ctx.url ?? '';
-  const smsText = `${salon}: your visit ${ctx.date} at ${ctx.time}, ${ctx.employeeName} is confirmed.${url ? ` Cancel/reschedule: ${url}` : ''}`;
-
-  const emailSubject = `Booking confirmation - ${ctx.salonName}`;
-  const lines = [
-    `Hello ${ctx.clientFirstName},`,
-    '',
-    'we are confirming your booking:',
-    '',
-    `Date: ${ctx.date} at ${ctx.time}`,
-    `Stylist: ${ctx.employeeName}`,
-  ];
-  if (ctx.servicesList) lines.push('Services:', ctx.servicesList);
-  if (ctx.totalPrice) lines.push(`Total: ${ctx.totalPrice} PLN`);
-  if (ctx.totalDuration !== undefined) lines.push(`Duration: ${ctx.totalDuration} min`);
-  if (ctx.url) lines.push('', 'To cancel or reschedule, click the link:', ctx.url);
-  lines.push(emailSignatureEn(ctx.salonName));
-  const emailText = lines.join('\n');
-
-  const bodyHtml = `<p>Hello <strong>${htmlEscape(ctx.clientFirstName)}</strong>,</p>
-<p>we are confirming your booking:</p>
-<table cellpadding="6" cellspacing="0" style="border-collapse:collapse;margin:0 0 12px;">
-  <tr><td style="color:#6b7280;">Date:</td><td><strong>${htmlEscape(ctx.date)} at ${htmlEscape(ctx.time)}</strong></td></tr>
-  <tr><td style="color:#6b7280;">Stylist:</td><td>${htmlEscape(ctx.employeeName)}</td></tr>
-${ctx.servicesShort ? `  <tr><td style="color:#6b7280;">Services:</td><td>${htmlEscape(ctx.servicesShort)}</td></tr>` : ''}
-${ctx.totalPrice ? `  <tr><td style="color:#6b7280;">Total:</td><td><strong>${htmlEscape(ctx.totalPrice)} PLN</strong></td></tr>` : ''}
-</table>
-${ctx.url ? `<p>You can cancel or reschedule: <a href="${ctx.url}" style="color:#ec4899;">${htmlEscape(ctx.url)}</a></p>` : ''}
-<p style="color:#6b7280;font-size:13px;">See you soon!</p>`;
-  const emailHtml = emailHtmlWrap(emailSubject, bodyHtml, ctx.salonName);
-
-  return {
-    smsText,
-    emailSubject,
-    emailText,
-    emailHtml,
-    inAppTitle: 'New booking confirmed',
-    inAppBody: `${ctx.clientFirstName} — ${ctx.date} at ${ctx.time}, ${ctx.employeeName}.`,
-  };
-}
-
-function renderReminder24hPl(ctx: TemplateContext): RenderedTemplate {
+function renderReminder24h(ctx: TemplateContext): RenderedTemplate {
   const salon = ascii(ctx.salonName);
   const url = ctx.url ?? '';
   const smsText = `${salon}: przypominamy o wizycie jutro o ${ctx.time}, ${ascii(ctx.employeeName)}.${url ? ` Anuluj/przeloz: ${url}` : ''}`;
@@ -199,7 +151,7 @@ function renderReminder24hPl(ctx: TemplateContext): RenderedTemplate {
     `przypominamy, że jutro (${ctx.date}) o godz. ${ctx.time} masz wizytę u ${ctx.employeeName}.`,
     ctx.servicesShort ? `Zaplanowane usługi: ${ctx.servicesShort}` : '',
     ctx.url ? `\nW razie zmiany planów możesz anulować lub przełożyć wizytę: ${ctx.url}` : '',
-    emailSignaturePl(ctx.salonName),
+    emailSignature(ctx.salonName),
   ].filter(Boolean).join('\n');
 
   const bodyHtml = `<p>Dzień dobry <strong>${htmlEscape(ctx.clientFirstName)}</strong>,</p>
@@ -218,38 +170,7 @@ ${ctx.url ? `<p>W razie zmiany planów: <a href="${ctx.url}" style="color:#ec489
   };
 }
 
-function renderReminder24hEn(ctx: TemplateContext): RenderedTemplate {
-  const salon = ctx.salonName;
-  const url = ctx.url ?? '';
-  const smsText = `${salon}: reminder of your visit tomorrow at ${ctx.time}, ${ctx.employeeName}.${url ? ` Cancel/reschedule: ${url}` : ''}`;
-
-  const emailSubject = `Reminder: tomorrow's visit - ${ctx.salonName}`;
-  const emailText = [
-    `Hello ${ctx.clientFirstName},`,
-    '',
-    `just a reminder — tomorrow (${ctx.date}) at ${ctx.time} you have a visit with ${ctx.employeeName}.`,
-    ctx.servicesShort ? `Booked services: ${ctx.servicesShort}` : '',
-    ctx.url ? `\nIf your plans change you can cancel or reschedule: ${ctx.url}` : '',
-    emailSignatureEn(ctx.salonName),
-  ].filter(Boolean).join('\n');
-
-  const bodyHtml = `<p>Hello <strong>${htmlEscape(ctx.clientFirstName)}</strong>,</p>
-<p>just a reminder — tomorrow (<strong>${htmlEscape(ctx.date)}</strong>) at <strong>${htmlEscape(ctx.time)}</strong> you have a visit with <strong>${htmlEscape(ctx.employeeName)}</strong>.</p>
-${ctx.servicesShort ? `<p>Booked services: ${htmlEscape(ctx.servicesShort)}</p>` : ''}
-${ctx.url ? `<p>If your plans change: <a href="${ctx.url}" style="color:#ec4899;">${htmlEscape(ctx.url)}</a></p>` : ''}`;
-  const emailHtml = emailHtmlWrap(emailSubject, bodyHtml, ctx.salonName);
-
-  return {
-    smsText,
-    emailSubject,
-    emailText,
-    emailHtml,
-    inAppTitle: '24h reminder',
-    inAppBody: `${ctx.clientFirstName} — tomorrow at ${ctx.time}, ${ctx.employeeName}.`,
-  };
-}
-
-function renderCancellationPl(ctx: TemplateContext): RenderedTemplate {
+function renderCancellation(ctx: TemplateContext): RenderedTemplate {
   const salon = ascii(ctx.salonName);
   const phoneSuffix = ctx.salonPhone ? ` Pytania: ${ctx.salonPhone}.` : '';
   const smsText = `${salon}: Twoja wizyta ${ctx.date} o ${ctx.time} zostala anulowana. Zapraszamy ponownie!${phoneSuffix}`;
@@ -261,7 +182,7 @@ function renderCancellationPl(ctx: TemplateContext): RenderedTemplate {
     `Twoja wizyta zaplanowana na ${ctx.date} o godz. ${ctx.time} została anulowana.`,
     'Zapraszamy do ponownej rezerwacji w dogodnym dla Ciebie terminie.',
     ctx.salonPhone ? `\nW razie pytań: ${ctx.salonPhone}` : '',
-    emailSignaturePl(ctx.salonName),
+    emailSignature(ctx.salonName),
   ].filter(Boolean).join('\n');
 
   const bodyHtml = `<p>Dzień dobry <strong>${htmlEscape(ctx.clientFirstName)}</strong>,</p>
@@ -280,38 +201,7 @@ ${ctx.salonPhone ? `<p style="color:#6b7280;font-size:13px;">W razie pytań: ${h
   };
 }
 
-function renderCancellationEn(ctx: TemplateContext): RenderedTemplate {
-  const salon = ctx.salonName;
-  const phoneSuffix = ctx.salonPhone ? ` Questions: ${ctx.salonPhone}.` : '';
-  const smsText = `${salon}: your visit ${ctx.date} at ${ctx.time} has been cancelled. We hope to see you again!${phoneSuffix}`;
-
-  const emailSubject = `Visit cancelled - ${ctx.salonName}`;
-  const emailText = [
-    `Hello ${ctx.clientFirstName},`,
-    '',
-    `your visit scheduled for ${ctx.date} at ${ctx.time} has been cancelled.`,
-    'You are welcome to book again at any convenient time.',
-    ctx.salonPhone ? `\nQuestions: ${ctx.salonPhone}` : '',
-    emailSignatureEn(ctx.salonName),
-  ].filter(Boolean).join('\n');
-
-  const bodyHtml = `<p>Hello <strong>${htmlEscape(ctx.clientFirstName)}</strong>,</p>
-<p>your visit scheduled for <strong>${htmlEscape(ctx.date)} at ${htmlEscape(ctx.time)}</strong> has been cancelled.</p>
-<p>You are welcome to book again at any convenient time.</p>
-${ctx.salonPhone ? `<p style="color:#6b7280;font-size:13px;">Questions: ${htmlEscape(ctx.salonPhone)}</p>` : ''}`;
-  const emailHtml = emailHtmlWrap(emailSubject, bodyHtml, ctx.salonName);
-
-  return {
-    smsText,
-    emailSubject,
-    emailText,
-    emailHtml,
-    inAppTitle: 'Visit cancelled',
-    inAppBody: `${ctx.clientFirstName} — ${ctx.date} at ${ctx.time}.`,
-  };
-}
-
-function renderRescheduledPl(ctx: TemplateContext): RenderedTemplate {
+function renderRescheduled(ctx: TemplateContext): RenderedTemplate {
   const salon = ascii(ctx.salonName);
   const url = ctx.url ?? '';
   const smsText = `${salon}: wizyta przelozona na ${ctx.date} o ${ctx.time}, ${ascii(ctx.employeeName)}.${url ? ` Anuluj/przeloz: ${url}` : ''}`;
@@ -325,7 +215,7 @@ function renderRescheduledPl(ctx: TemplateContext): RenderedTemplate {
     `Termin: ${ctx.date} o ${ctx.time}`,
     `Pracownik: ${ctx.employeeName}`,
     ctx.url ? `\nMożesz ponownie anulować lub przełożyć wizytę: ${ctx.url}` : '',
-    emailSignaturePl(ctx.salonName),
+    emailSignature(ctx.salonName),
   ].filter(Boolean).join('\n');
 
   const bodyHtml = `<p>Dzień dobry <strong>${htmlEscape(ctx.clientFirstName)}</strong>,</p>
@@ -347,66 +237,27 @@ ${ctx.url ? `<p>Możesz ponownie anulować lub przełożyć wizytę: <a href="${
   };
 }
 
-function renderRescheduledEn(ctx: TemplateContext): RenderedTemplate {
-  const salon = ctx.salonName;
-  const url = ctx.url ?? '';
-  const smsText = `${salon}: visit rescheduled to ${ctx.date} at ${ctx.time}, ${ctx.employeeName}.${url ? ` Cancel/reschedule: ${url}` : ''}`;
-
-  const emailSubject = `Visit rescheduled - ${ctx.salonName}`;
-  const emailText = [
-    `Hello ${ctx.clientFirstName},`,
-    '',
-    `your visit has been rescheduled:`,
-    '',
-    `New date: ${ctx.date} at ${ctx.time}`,
-    `Stylist: ${ctx.employeeName}`,
-    ctx.url ? `\nYou can cancel or reschedule again: ${ctx.url}` : '',
-    emailSignatureEn(ctx.salonName),
-  ].filter(Boolean).join('\n');
-
-  const bodyHtml = `<p>Hello <strong>${htmlEscape(ctx.clientFirstName)}</strong>,</p>
-<p>your visit has been rescheduled:</p>
-<table cellpadding="6" cellspacing="0" style="border-collapse:collapse;margin:0 0 12px;">
-  <tr><td style="color:#6b7280;">New date:</td><td><strong>${htmlEscape(ctx.date)} at ${htmlEscape(ctx.time)}</strong></td></tr>
-  <tr><td style="color:#6b7280;">Stylist:</td><td>${htmlEscape(ctx.employeeName)}</td></tr>
-</table>
-${ctx.url ? `<p>You can cancel or reschedule again: <a href="${ctx.url}" style="color:#ec4899;">${htmlEscape(ctx.url)}</a></p>` : ''}`;
-  const emailHtml = emailHtmlWrap(emailSubject, bodyHtml, ctx.salonName);
-
-  return {
-    smsText,
-    emailSubject,
-    emailText,
-    emailHtml,
-    inAppTitle: 'Visit rescheduled',
-    inAppBody: `${ctx.clientFirstName} — ${ctx.date} at ${ctx.time}, ${ctx.employeeName}.`,
-  };
-}
-
 // ---------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------
 
 /**
- * Renderuje szablon dla typu/locale. STAFF_* używają stałego PL
- * (pracownik panelu pracuje w PL — decyzja Fazy 10).
+ * Renderuje szablon dla danego typu powiadomienia. System jest
+ * jednojęzyczny (PL) — patrz `memory/project_remove_en.md`.
  */
 export function renderTemplate(
   type: NotificationType,
-  locale: Locale,
   ctx: TemplateContext,
 ): RenderedTemplate {
   switch (type) {
     case 'BOOKING_CONFIRMATION':
-      return locale === 'EN'
-        ? renderBookingConfirmationEn(ctx)
-        : renderBookingConfirmationPl(ctx);
+      return renderBookingConfirmation(ctx);
     case 'REMINDER_24H':
-      return locale === 'EN' ? renderReminder24hEn(ctx) : renderReminder24hPl(ctx);
+      return renderReminder24h(ctx);
     case 'CANCELLATION':
-      return locale === 'EN' ? renderCancellationEn(ctx) : renderCancellationPl(ctx);
+      return renderCancellation(ctx);
     case 'RESCHEDULED':
-      return locale === 'EN' ? renderRescheduledEn(ctx) : renderRescheduledPl(ctx);
+      return renderRescheduled(ctx);
     case 'STAFF_NEW_BOOKING':
       return {
         smsText: '',

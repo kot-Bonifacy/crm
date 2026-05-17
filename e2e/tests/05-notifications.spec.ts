@@ -49,11 +49,11 @@ test.describe('Faza 17 — E2E #5: Powiadomienia in-app', () => {
     expect(booking.id).toBeGreaterThan(0);
 
     // ---- LOGIN + UI ----
-    await page.goto('/crm/login');
+    await page.goto('/login');
     await page.locator('#email').fill(ADMIN_EMAIL);
     await page.locator('#password').fill(ADMIN_PASSWORD);
     await page.getByRole('button', { name: /zaloguj|sign in/i }).click();
-    await page.waitForURL(/\/crm\/?$/);
+    await page.waitForURL(/\/$/);
 
     // Dzwoneczek pokazuje badge > 0 (przy świeżej bazie powinien być
     // dokładnie liczba rezerwacji, ale liczbę zostawiamy luźną — testy

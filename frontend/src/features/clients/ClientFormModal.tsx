@@ -6,7 +6,6 @@ import {
   type ClientCreateRequest,
   type ClientDetail,
   type ClientUpdateRequest,
-  type Locale,
 } from '@crm/shared';
 import { extractApiError } from '../../lib/api';
 import { useClientCreate, useClientUpdate } from './api';
@@ -25,7 +24,6 @@ type Form = {
   email: string;
   marketingConsent: boolean;
   rodoConsent: boolean;
-  locale: Locale;
 };
 
 const EMPTY: Form = {
@@ -35,7 +33,6 @@ const EMPTY: Form = {
   email: '',
   marketingConsent: false,
   rodoConsent: false,
-  locale: 'PL',
 };
 
 function fromClient(c: ClientDetail): Form {
@@ -46,7 +43,6 @@ function fromClient(c: ClientDetail): Form {
     email: c.email ?? '',
     marketingConsent: c.marketingConsent,
     rodoConsent: c.rodoConsent,
-    locale: c.locale,
   };
 }
 
@@ -78,7 +74,6 @@ export function ClientFormModal({ open, client, onClose, onCreated }: Props): Re
       email: form.email.trim() === '' ? null : form.email,
       marketingConsent: form.marketingConsent,
       rodoConsent: form.rodoConsent,
-      locale: form.locale,
     };
     const schema = isEdit ? ClientUpdateSchema : ClientCreateSchema;
     const parsed = schema.safeParse(candidate);
@@ -183,19 +178,6 @@ export function ClientFormModal({ open, client, onClose, onCreated }: Props): Re
               className="input"
               autoComplete="email"
             />
-          </Field>
-
-          <Field label={t('clients.form.locale')} hint={t('clients.form.localeHint')}>
-            <select
-              value={form.locale}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, locale: e.target.value as Locale }))
-              }
-              className="input"
-            >
-              <option value="PL">{t('clients.form.localeOptionPl')}</option>
-              <option value="EN">{t('clients.form.localeOptionEn')}</option>
-            </select>
           </Field>
 
           <div className="space-y-2 rounded-lg border border-zinc-200 p-3">

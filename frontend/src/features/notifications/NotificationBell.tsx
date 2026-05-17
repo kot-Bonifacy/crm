@@ -16,7 +16,7 @@ import {
  * więc każdy widzi tylko swoje powiadomienia (zgodnie z matrycą RBAC F10).
  */
 export function NotificationBell(): ReactNode {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const { data, isLoading } = useInAppNotifications(false, 60_000);
@@ -37,7 +37,7 @@ export function NotificationBell(): ReactNode {
 
   function formatTime(iso: string): string {
     const d = new Date(iso);
-    return new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-GB' : 'pl-PL', {
+    return new Intl.DateTimeFormat('pl-PL', {
       day: '2-digit',
       month: '2-digit',
       hour: '2-digit',

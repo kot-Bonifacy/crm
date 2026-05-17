@@ -356,12 +356,6 @@ async function upsertPublicClient(
       data.rodoConsent = true;
       data.rodoConsentAt = new Date();
     }
-    // Locale: aktualizujemy jeśli klient wybrał coś jawnie i jest to inne
-    // niż zapisane wcześniej. Brak `input.locale` → nie ruszamy (klient
-    // mógł kiedyś wybrać EN i nie chcemy go cichcem przełączać na PL).
-    if (input.locale && input.locale !== existing.locale) {
-      data.locale = input.locale;
-    }
     if (searchKeyDirty) {
       data.searchKey = buildClientSearchKey({
         firstName: data.firstName as string ?? existing.firstName,
@@ -386,7 +380,6 @@ async function upsertPublicClient(
       marketingConsent: input.marketingConsent ?? false,
       rodoConsent: true, // wymagane przez schemat
       rodoConsentAt: now,
-      locale: input.locale ?? 'PL',
       searchKey: buildClientSearchKey({
         firstName: input.firstName,
         lastName: input.lastName,

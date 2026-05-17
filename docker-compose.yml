@@ -4,12 +4,14 @@
 # Trzy uslugi:
 #   - backend          (Node 20 + Express, port wew. 5000)
 #   - frontend         (nginx serwujacy build Vite, port wew. 80)
-#   - nginx-gateway    (jedyny port wystawiony na hosta: 8090)
+#   - nginx-gateway    (jedyny port wystawiony na hosta: 8085)
 #
 # Test lokalny:
 #   docker compose up --build
-#   -> http://localhost:8090/crm/
-#   -> http://localhost:8090/crm/api/health
+#   -> http://localhost:8085/
+#   -> http://localhost:8085/api/health
+#
+# Produkcja: NPM na VPS proxuje crm.tatanga.eu -> 217.154.210.181:8085.
 # =====================================================================
 
 services:
@@ -58,7 +60,7 @@ services:
     environment:
       TZ: Europe/Warsaw
     ports:
-      - "${GATEWAY_PORT:-8090}:80"
+      - "${GATEWAY_PORT:-8085}:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:

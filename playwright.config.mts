@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const BASE_URL = 'http://localhost:5173';
-const APP_URL = `${BASE_URL}/crm/`;
+const APP_URL = `${BASE_URL}/`;
 const ENV_FILE = path.resolve(__dirname, '.env.e2e');
 
 export default defineConfig({
@@ -71,9 +71,9 @@ export default defineConfig({
     {
       command: 'npm run dev',
       cwd: path.resolve(__dirname, 'frontend'),
-      // Trailing slash istotny: Vite serwuje SPA pod /crm/ (z `/`); bez
-      // końcowego slasha curl/Playwright dostaje 404 i myśli, że serwer
-      // nie wstał → próbuje wystartować nowy mimo reuseExistingServer.
+      // Trailing slash istotny: Vite serwuje SPA pod '/'; bez końcowego
+      // slasha curl/Playwright dostaje 404 i myśli, że serwer nie wstał →
+      // próbuje wystartować nowy mimo reuseExistingServer.
       url: APP_URL,
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,

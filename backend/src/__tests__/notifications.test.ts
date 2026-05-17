@@ -76,7 +76,7 @@ beforeAll(async () => {
 
   const cWithEmail = await prisma.client.upsert({
     where: { phone: '+48710710710' },
-    update: { firstName: 'Notif', lastName: 'WithEmail', email: 'notif-with-email@example.com', anonymizedAt: null, locale: 'PL' },
+    update: { firstName: 'Notif', lastName: 'WithEmail', email: 'notif-with-email@example.com', anonymizedAt: null },
     create: {
       firstName: 'Notif',
       lastName: 'WithEmail',
@@ -85,14 +85,13 @@ beforeAll(async () => {
       rodoConsent: true,
       rodoConsentAt: new Date(),
       searchKey: 'notif withemail notif-with-email@example.com',
-      locale: 'PL',
     },
   });
   clientWithEmailId = cWithEmail.id;
 
   const cNoEmail = await prisma.client.upsert({
     where: { phone: '+48710710711' },
-    update: { firstName: 'Notif', lastName: 'NoEmail', email: null, anonymizedAt: null, locale: 'EN' },
+    update: { firstName: 'Notif', lastName: 'NoEmail', email: null, anonymizedAt: null },
     create: {
       firstName: 'Notif',
       lastName: 'NoEmail',
@@ -101,7 +100,6 @@ beforeAll(async () => {
       rodoConsent: true,
       rodoConsentAt: new Date(),
       searchKey: 'notif noemail',
-      locale: 'EN',
     },
   });
   clientNoEmailId = cNoEmail.id;
@@ -115,8 +113,8 @@ describe('GET /api/notifications/providers', () => {
     expect(res.status).toBe(200);
     expect(res.body.sms.provider).toBe('mock');
     expect(res.body.sms.active).toBe(false);
-    expect(res.body.sms.pricingNotePl).toContain('0,17');
-    expect(res.body.sms.pricingNotePl).toContain('49');
+    expect(res.body.sms.pricingNote).toContain('0,17');
+    expect(res.body.sms.pricingNote).toContain('49');
     expect(res.body.email.provider).toBeDefined();
   });
 
@@ -183,10 +181,9 @@ describe('Enqueue + processQueue (mock provider)', () => {
     });
     expect(notifs).toHaveLength(1);
     expect(notifs[0]?.channel).toBe('SMS');
-    // Locale=EN — payload powinien mieć angielską treść SMS.
     const payload = JSON.parse(notifs[0]?.payload ?? '{}');
-    expect(payload.text).toContain('Beauty Studio');
-    expect(payload.text).toContain('confirmed');
+    expect(payload.text).toContain('Studio');
+    expect(payload.text).toContain('potwierdzamy wizyte');
   });
 
   it('STAFF_NEW_BOOKING tworzy in-app dla pracownika + ADMIN/RECEPTION', async () => {

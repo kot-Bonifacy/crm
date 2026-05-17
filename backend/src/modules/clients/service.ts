@@ -1,7 +1,6 @@
 import { Prisma } from '@prisma/client';
 import {
   AppointmentStatusSchema,
-  LocaleSchema,
   NoteVisibilitySchema,
   normalizeSearch,
   type ClientCreateRequest,
@@ -45,7 +44,6 @@ type ClientRow = {
   marketingConsent: boolean;
   rodoConsent: boolean;
   rodoConsentAt: Date | null;
-  locale: string;
   anonymizedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -64,7 +62,6 @@ function toListItem(
     email: c.email,
     marketingConsent: c.marketingConsent,
     rodoConsent: c.rodoConsent,
-    locale: LocaleSchema.parse(c.locale),
     anonymizedAt: c.anonymizedAt?.toISOString() ?? null,
     appointmentsCount,
     mainNote: mainNote ? toMainNotePreview(mainNote) : null,
@@ -83,7 +80,6 @@ function toDetail(c: ClientRow, mainNote: ClientMainNoteRow | null): ClientDetai
     marketingConsent: c.marketingConsent,
     rodoConsent: c.rodoConsent,
     rodoConsentAt: c.rodoConsentAt?.toISOString() ?? null,
-    locale: LocaleSchema.parse(c.locale),
     anonymizedAt: c.anonymizedAt?.toISOString() ?? null,
     mainNote: mainNote ? toMainNote(mainNote) : null,
     createdAt: c.createdAt.toISOString(),
@@ -185,9 +181,6 @@ export async function create(input: ClientCreateRequest, ctx: ActorCtx): Promise
       marketingConsent: input.marketingConsent ?? false,
       rodoConsent: input.rodoConsent ?? false,
       rodoConsentAt: input.rodoConsent ? now : null,
-      // Default PL — schema bazy ma to też jako default, ale dla jasności
-      // i symetrii ze Schema zod (locale.optional() bez .default()).
-      locale: input.locale ?? 'PL',
       searchKey: buildClientSearchKey({
         firstName: input.firstName,
         lastName: input.lastName,
@@ -225,7 +218,6 @@ export async function update(
   if (input.lastName !== undefined) data.lastName = input.lastName ?? null;
   if (input.email !== undefined) data.email = input.email ?? null;
   if (input.marketingConsent !== undefined) data.marketingConsent = input.marketingConsent;
-  if (input.locale !== undefined) data.locale = input.locale;
 
   if (input.phone !== undefined) {
     const newPhone = normalizePhoneE164(input.phone);

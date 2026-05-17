@@ -11,6 +11,7 @@ import { ClientsPage } from './features/clients/ClientsPage';
 import { ClientDetailPage } from './features/clients/ClientDetailPage';
 import { SchedulesPage } from './features/schedules/SchedulesPage';
 import { AppointmentsPage } from './features/appointments/AppointmentsPage';
+import { OverduePage } from './features/appointments/OverduePage';
 import { BookingWizard } from './features/publicBooking/BookingWizard';
 import { CancelPage } from './features/publicBooking/CancelPage';
 import { ReschedulePage } from './features/publicBooking/ReschedulePage';
@@ -34,7 +35,7 @@ const queryClient = new QueryClient({
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter basename="/crm">
+      <BrowserRouter>
         <AuthProvider>
           <Routes>
             {/* Publiczny portal (Faza 9) — bez auth, własny layout. */}
@@ -73,6 +74,7 @@ function App() {
               <Route path="clients/:id" element={<ClientDetailPage />} />
               <Route path="schedules" element={<SchedulesPage />} />
               <Route path="appointments" element={<AppointmentsPage />} />
+              <Route path="appointments/overdue" element={<OverduePage />} />
               <Route
                 path="settings/notifications"
                 element={

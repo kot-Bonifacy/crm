@@ -23,8 +23,8 @@ const EnvSchema = z.object({
   JWT_REFRESH_TTL: z.string().default('7d'),
 
   // Cookie path widziany przez przeglądarkę. Domyślnie ścieżka publiczna
-  // przez nginx-gateway: `/crm/api/auth`.
-  COOKIE_PATH: z.string().default('/crm/api/auth'),
+  // przez nginx-gateway pod subdomeną `crm.tatanga.eu`: `/api/auth`.
+  COOKIE_PATH: z.string().default('/api/auth'),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
     .default('false')
@@ -75,14 +75,13 @@ const EnvSchema = z.object({
 
   /**
    * Bazowy URL portalu publicznego — używany do generowania linków
-   * anuluj/przełóż w treści SMS/email. Domyślnie panel produkcyjny
-   * pod nginx-gateway. W dev: ustaw `http://localhost:5173/crm`.
+   * anuluj/przełóż w treści SMS/email. Domyślnie subdomena produkcyjna.
+   * W dev: ustaw `http://localhost:5173`.
    */
-  PUBLIC_BOOKING_BASE_URL: z.string().default('https://tatanga.eu/crm'),
+  PUBLIC_BOOKING_BASE_URL: z.string().default('https://crm.tatanga.eu'),
 
   /** Branding — używany w szablonach i nagłówku email. */
   SALON_NAME: z.string().default('Studio Piękności'),
-  SALON_NAME_EN: z.string().default('Beauty Studio'),
   /** Opcjonalny telefon kontaktowy salonu — dopisywany w SMS-ach. */
   SALON_PHONE: z.string().optional().default(''),
 
@@ -106,6 +105,22 @@ const EnvSchema = z.object({
    * w salonie. TZ wg env.TZ (Europe/Warsaw).
    */
   BACKUP_HOUR_OF_DAY: z.coerce.number().int().min(0).max(23).default(3),
+
+  /**
+   * Faza 19 — zatwierdzanie zaległych wizyt.
+   *
+   * `OVERDUE_COMPLETION_DAYS` — wizyty starsze niż ten próg (liczony jako
+   * `now - startAt` w dniach) mogą być zatwierdzone tylko przez ADMIN-a
+   * z flagą `force: true` w body. EMPLOYEE/RECEPTION dostaną 409
+   * `OVERDUE_COMPLETION` i muszą poprosić admina (wentyl bezpieczeństwa
+   * decyzja użytkownika).
+   *
+   * `UNCOMPLETE_WINDOW_HOURS` — okno w którym AUTOR zatwierdzenia
+   * (`completedById`) może cofnąć COMPLETED. Po przekroczeniu — tylko
+   * ADMIN. Liczone od `completedAt`.
+   */
+  OVERDUE_COMPLETION_DAYS: z.coerce.number().int().positive().default(30),
+  UNCOMPLETE_WINDOW_HOURS: z.coerce.number().int().positive().default(24),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

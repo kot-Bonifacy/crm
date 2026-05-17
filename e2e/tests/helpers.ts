@@ -13,14 +13,14 @@ import { expect, type Page } from '@playwright/test';
 export const ADMIN_EMAIL = 'anna.kowalska@tatanga.eu';
 export const ADMIN_PASSWORD = 'Mopr2026';
 
-/** Loguje się jako admin. Po wyjściu — page jest na `/crm/` (dashboard). */
+/** Loguje się jako admin. Po wyjściu — page jest na `/` (dashboard). */
 export async function signInAsAdmin(page: Page): Promise<void> {
-  await page.goto('/crm/login');
+  await page.goto('/login');
   await page.locator('#email').fill(ADMIN_EMAIL);
   await page.locator('#password').fill(ADMIN_PASSWORD);
   await page.getByRole('button', { name: /zaloguj|sign in/i }).click();
-  // Po loginie SPA navigatuje na dashboard. URL kończy się na `/crm/` lub `/crm`.
-  await page.waitForURL(/\/crm\/?$/);
+  // Po loginie SPA navigatuje na dashboard. URL kończy się na `/`.
+  await page.waitForURL(/\/$/);
 }
 
 /** Krótka pauza dla "fluent" UI animacji modali — Playwright zwykle radzi sobie sam. */

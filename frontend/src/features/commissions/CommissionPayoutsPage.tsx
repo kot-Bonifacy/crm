@@ -11,18 +11,18 @@ function currentMonthIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function formatPln(value: string, locale: string): string {
+function formatPln(value: string): string {
   const n = Number(value);
-  return new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'pl-PL', {
+  return new Intl.NumberFormat('pl-PL', {
     style: 'currency',
     currency: 'PLN',
     maximumFractionDigits: 2,
   }).format(n);
 }
 
-function formatDate(iso: string, locale: string): string {
+function formatDate(iso: string): string {
   const d = new Date(iso);
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'pl-PL', {
+  return new Intl.DateTimeFormat('pl-PL', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -35,8 +35,7 @@ function formatTime(iso: string): string {
 }
 
 export function CommissionPayoutsPage(): ReactNode {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language === 'en' ? 'en' : 'pl';
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
 
@@ -168,11 +167,11 @@ export function CommissionPayoutsPage(): ReactNode {
             />
             <KpiCard
               label={t('commissions.payouts.kpi.revenue')}
-              value={formatPln(calc.data.summary.totalRevenue, lang)}
+              value={formatPln(calc.data.summary.totalRevenue)}
             />
             <KpiCard
               label={t('commissions.payouts.kpi.commission')}
-              value={formatPln(calc.data.summary.totalCommission, lang)}
+              value={formatPln(calc.data.summary.totalCommission)}
               highlight
             />
           </section>
@@ -238,7 +237,7 @@ export function CommissionPayoutsPage(): ReactNode {
                                 rowSpan={entry.lines.length}
                               >
                                 <div className="font-medium text-zinc-900">
-                                  {formatDate(entry.startAt, lang)}
+                                  {formatDate(entry.startAt)}
                                 </div>
                                 <div className="text-xs text-zinc-500">
                                   {formatTime(entry.startAt)}
@@ -255,7 +254,7 @@ export function CommissionPayoutsPage(): ReactNode {
                           ) : null}
                           <td className="py-2 pr-3">{line.serviceName}</td>
                           <td className="py-2 pr-3 text-right tabular-nums">
-                            {formatPln(line.price, lang)}
+                            {formatPln(line.price)}
                           </td>
                           <td className="py-2 pr-3 text-right tabular-nums">
                             {line.percent !== null ? (
@@ -266,9 +265,9 @@ export function CommissionPayoutsPage(): ReactNode {
                           </td>
                           <td className="py-2 pr-3 text-right font-mono tabular-nums">
                             {line.commission === '0.00' && line.percent === null ? (
-                              <span className="text-rose-600">{formatPln(line.commission, lang)}</span>
+                              <span className="text-rose-600">{formatPln(line.commission)}</span>
                             ) : (
-                              formatPln(line.commission, lang)
+                              formatPln(line.commission)
                             )}
                           </td>
                           <td className="py-2 pr-3">
